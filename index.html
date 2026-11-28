@@ -103,6 +103,10 @@ nav svg{width:24px;height:24px}
 .rxin{font:inherit;font-size:15px;min-height:42px;padding:6px 10px;border-radius:10px;border:1.5px solid #CFE3D8;background:#fff;color:var(--ink);width:100%}
 #cadf button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:transparent}
 .albin{width:100%;box-sizing:border-box;min-width:0;margin-top:2px;padding:10px 8px!important}label.mut{display:block}
+.albwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:10px}.albimg{position:relative;width:100%}.albimg.big{width:260%}.albimg img{width:100%;display:block}
+.band{position:absolute;border:0;padding:0;min-height:0;border-radius:2px;mix-blend-mode:multiply;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}.band.cur{outline:3px solid #0B6E4F;outline-offset:1px}
+.albstrip{position:relative;width:260%;overflow:hidden}.albstrip img{position:absolute;left:0;width:100%;display:block}.albstrip i{position:absolute;border-radius:3px;mix-blend-mode:multiply}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 2px 0 6px}
 .spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--pri);border-radius:50%;margin:0 auto;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pri)}
 .tile small{display:block}.bigb{width:100%;min-height:72px;font-size:21px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px}
@@ -121,7 +125,7 @@ nav svg{width:24px;height:24px}
 </header>
 <main>
 <section id="v-scan">
-  <input type="file" id="albpic" accept="image/*" capture="environment" hidden>
+  <input type="file" id="albpic" accept="image/*" capture="environment" hidden><input type="file" id="albpic2" accept="image/*" hidden>
   <div id="scanslot"><div id="camwrap">
   <div class="cam" id="cam">
     <video id="video" playsinline muted></video>
@@ -403,6 +407,10 @@ document.addEventListener('click',e=>{
   else if(a==='albfoto'){albMsg='';const i=$('#albpic');i.value='';i.click()}
   else if(a==='albuse'){if(albPend){const c=albPend;albPend=null;albMsg='';albPage(c)}}
   else if(a==='albgo'){const L=albLive();if(!L.length)return;rx.stage='conf';const i=L.findIndex(e=>!e.conf);rx.ci=i<0?0:i;albChange='';saveRx();renderEnt();scrollTo(0,0)}
+  else if(a==='rxtoalb'){if(stream)stopCam();rx.stage='alb';rx.exp=rx.exp||[];rx.peds=rx.peds||[];saveRx();renderEnt()}
+  else if(a==='albzoom'){albBig=!albBig;renderEnt()}
+  else if(a==='albgal'){albMsg='';const i=$('#albpic2');i.value='';i.click()}
+  else if(a==='albjump'){const L=albLive(),i=L.findIndex(e=>e.id===b.dataset.id);if(i>=0){rx.stage='conf';rx.ci=i;albChange='';saveRx();renderEnt();scrollTo(0,0)}}
   else if(a==='rxnoalb'){rx.stage='free';saveRx();renderEnt()}
   else if(a==='albyes'){const e=albLive()[rx.ci];if(e){albConfirm(e);albNextConf()}}
   else if(a==='albno'){const e=albLive()[rx.ci];if(e){albChange=e.id;renderEnt()}}
@@ -432,7 +440,7 @@ document.addEventListener('click',e=>{
   else if(a==='ztog'){const z=b.dataset.z;zopen.has(z)?zopen.delete(z):zopen.add(z);drawGroup()}
   else if(a==='zback')renderUbic();
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.classList&&t.classList.contains('rxin')&&rx){const l=rx.lines.find(x=>x.id===t.dataset.id);if(l){if(t.dataset.f==='cad'){l.cad=t.value?t.value+'-'+String(new Date(+t.value.slice(0,4),+t.value.slice(5,7),0).getDate()).padStart(2,'0'):''}else l.lote=t.value.trim();saveRx();if(t.dataset.f==='cad')renderRxLines()}}});
+const rxinH=e=>{const t=e.target;if(t.classList&&t.classList.contains('rxin')&&rx){const l=rx.lines.find(x=>x.id===t.dataset.id);if(l){if(t.dataset.f==='cad'){l.cad=cadIn(t.value)}else l.lote=t.value.trim();saveRx();if(t.dataset.f==='cad')renderRxLines()}}};document.addEventListener('change',rxinH);document.addEventListener('focusout',rxinH);
 function go(v){
   if(stream)stopCam();locked=null;pendingCN='';hideRes(v);
   ['scan','ent','ubic','cn'].forEach(x=>$('#v-'+x).hidden=x!==v);document.querySelectorAll('nav button').forEach(n=>n.setAttribute('aria-current',n.dataset.v===v));$('.gear').setAttribute('aria-current',v==='cn');
@@ -721,13 +729,13 @@ function parseGS1(raw){
   if(c&&/^\d{6}$/.test(c)){const y=2000+ +c.slice(0,2),mo=+c.slice(2,4);let d=+c.slice(4,6);if(!d)d=new Date(y,mo,0).getDate();cad=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
   return {gtin:o['01']||'',lote:(o['10']||'').replace(/\x1d/g,''),cad,serie:(o['21']||'').replace(/\x1d/g,'')};
 }
-let rx=ls.get('rx',null),rxHist=ls.get('rxHist',[]),rxLast={key:'',t:0},entRows=null;if(rx&&rx.stage==='reading')rx.stage='alb';
+let rx=ls.get('rx',null),rxHist=ls.get('rxHist',[]),rxLast={key:'',t:0},entRows=null;if(rx&&rx.stage==='reading')rx.stage='alb';if(rx&&!rx.stage){Object.assign(rx,{stage:rx.lines.length?'free':'alb',exp:rx.exp||[],peds:rx.peds||[]});ls.set('rx',rx)}
 const saveRx=()=>ls.set('rx',rx);
 const monthsLeft=cad=>{if(!cad)return null;const d=new Date(cad+'T00:00:00');return (d-new Date())/(30.44*864e5)};
 function cadBadge(cad){const m=monthsLeft(cad);if(m===null)return'';if(m<0)return'<span class="cb" style="background:#C62828;color:#fff">CADUCADO</span>';if(m<3)return'<span class="cb" style="background:#E0A800;color:#1B1400">caduca en &lt;3 meses</span>';if(m<6)return'<span class="cb" style="background:#FFF4C2;color:#4A3300">&lt;6 meses</span>';return''}
 const fmtCad=c=>c?c.slice(5,7)+'/'+c.slice(0,4):'';
 function rxStart(arr){const L=llegadas.find(x=>x.id===arr);const who=(($('#rxwho')||{}).value||ls.get('rxWho','')).trim();ls.set('rxWho',who);
-  rx={id:Date.now().toString(36),start:new Date().toISOString(),alb:'',who,prov:L?L.prov:'',arr:L?L.id:'',lines:[],serials:[],stage:'alb',exp:[],peds:[]};entFlash='';albMsg='';saveRx();renderEnt()}
+  rx={id:Date.now().toString(36),start:new Date().toISOString(),alb:'',who,prov:L?L.prov:'',arr:L?L.id:'',lines:[],serials:[],stage:'alb',exp:[],peds:[]};entFlash='';albMsg='';albImgs={};saveRx();renderEnt()}
 function rxFind(key,k,lote,cad){return rx.lines.find(l=>(k?l.k===k:l.code===key)&&l.lote===lote&&l.cad===cad)}
 async function rxScan(key,g,how){
   if(!rx)return;lastAct=Date.now();g=g||{};const now=Date.now();
@@ -754,7 +762,7 @@ function renderRxLines(){
     <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="flex:1"><div class="t" style="font-weight:700">${esc(l.name)}</div>
     <div class="mut">${m?chip(m)+' ':'<span class="cb" style="background:#EEF6F1;color:#4F6B5C">sin ubicación</span> '}${l.code?esc(isCN(l.code)?'CN '+l.code:keyLabel(l.code)):''} ${cadBadge(l.cad)}</div>${lotSusp(l.lote)?'<div class="cb" style="background:#FFF4C2;color:#4A3300;margin:4px 0 0;font-size:12px">⚠ ¿Lote y nº de serie juntos? Revisa el lote</div>':''}</div>
     <div class="qty"><button data-act="rxdec" data-id="${esc(l.id)}" aria-label="Menos">−</button><span>${l.qty}</span><button data-act="rxinc" data-id="${esc(l.id)}" aria-label="Más">+</button></div></div>
-    <div class="row" style="margin-top:6px;flex-wrap:nowrap"><input class="rxin" data-f="lote" data-id="${esc(l.id)}" value="${esc(l.lote)}" placeholder="Lote" aria-label="Lote" style="flex:1"><input class="rxin" type="month" data-f="cad" data-id="${esc(l.id)}" value="${esc(l.cad.slice(0,7))}" aria-label="Caducidad" style="flex:1"></div></div>`}).join(''):'<div class="empty">Escanea la primera caja. Cada caja suma 1; la misma caja no se cuenta dos veces.</div>';
+    <div class="row" style="margin-top:6px;flex-wrap:nowrap"><input class="rxin" data-f="lote" data-id="${esc(l.id)}" value="${esc(l.lote)}" placeholder="Lote" aria-label="Lote" style="flex:1"><input class="rxin" data-f="cad" data-id="${esc(l.id)}" value="${esc(fmtCad(l.cad))}" inputmode="numeric" maxlength="7" placeholder="MM/AAAA" aria-label="Caducidad (MM/AAAA)" style="flex:1"></div></div>`}).join(''):'<div class="empty">Escanea la primera caja. Cada caja suma 1; la misma caja no se cuenta dos veces.</div>';
 }
 function renderEnt(){
   const v=$('#v-ent');if(!v)return;
@@ -762,6 +770,7 @@ function renderEnt(){
   if(rx){
     v.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:4px 0">Recepción en curso</h2><span class="mut" id="rxcount"></span></div>
     <p class="mut" style="margin:0 0 8px">${rx.prov?'<b>'+esc(rx.prov)+'</b> · ':''}${new Date(rx.start).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}${rx.who?' · '+esc(rx.who):''}</p>
+    <button class="pri" data-act="rxtoalb" style="width:100%;min-height:52px;margin-bottom:10px">📷 Usar la foto del albarán</button>
     <input id="rxalb" type="search" value="${esc(rx.alb||'')}" placeholder="Nº de albarán (opcional)" aria-label="Número de albarán" style="margin-bottom:8px">
     <div id="entslot"></div><div id="rxtoast" class="banner" hidden style="color:#fff;margin-top:8px;font-weight:600"></div>
     <div id="rxlines" class="mt"></div>
@@ -880,6 +889,7 @@ function parseAlb(rows,W){
     const dates=ws.map((w,x)=>({x,c:toCad(w.t)})).filter(d=>d.c);
     if(isItem&&!(hasX&&'code' in col)&&!(/^\d{7}$/.test(c)&&cnCheck(c))&&!ws.some(w=>isDec(w.t))&&!dates.length)isItem=false;
     if(!isItem){const prev=items[items.length-1];if(!prev||anul)continue;
+      if(hasX&&prev.box)prev.box.b=Math.max(prev.box.b,rowBox(ws,r).b);
       if(dates.length){const di=dates[0].x;const lt=ws.slice(di+1).find(w=>/[A-Z0-9]/i.test(w.t)&&!isDec(w.t)&&w.t.length>=2&&w.t.length<=20);const q=[...ws].reverse().find(w=>isInt(w.t));prev.lotes.push({lote:lt?lt.t:'',cad:dates[0].c,q:q?+q.t:0});continue}
       if(ws.length<=4&&ws.every(w=>/[A-Z]/i.test(w.t))&&!/TOTAL|PAGINA|PAG/.test(txt)){prev.desc+=' '+ws.map(w=>w.t).join(' ')}continue}
     started=true;
@@ -899,8 +909,10 @@ function parseAlb(rows,W){
     else if(li>=0){const w=ws.slice(li+1).find(w=>!isDec(w.t)&&w.t.length>=2&&w.t.length<=20&&/[A-Z0-9]/i.test(w.t));if(w)lote=w.t}
     if(anul)continue;
     if(!desc&&!qty)continue;
-    items.push({id:'a'+i+'_'+Math.random().toString(36).slice(2,6),code:c,desc:desc.trim(),qty:qty||1,qtyOk:!!qty,lotes:lote||cad?[{lote,cad,q:qty}]:[],k:'',src:'',conf:false,got:0,sc:[]})}
+    items.push({id:'a'+i+'_'+Math.random().toString(36).slice(2,6),code:c,desc:desc.trim(),qty:qty||1,qtyOk:!!qty,lotes:lote||cad?[{lote,cad,q:qty}]:[],k:'',src:'',conf:false,got:0,sc:[],box:hasX?rowBox(ws.slice(j),r):null})}
   return {items,peds}}
+function rowBox(ws,r){const med=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);return a.length?a[a.length>>1]:null};const g=ws.filter(w=>w.t.length>1);
+  let t=med(g.map(w=>w.y0)),b=med(g.map(w=>w.y1));if(t==null||b==null){t=r.y;b=r.y+(r.h||0)}return{t,b,l:ws[0].x0,r:Math.max(...ws.map(w=>w.x1))}}
 function nameSim(a,b){const ta=toks(a).filter(t=>t.length>=4&&!/\d/.test(t)&&!STOP.has(t)),tb=toks(b).filter(t=>t.length>=4&&!/\d/.test(t));if(!ta.length)return 0;
   return ta.filter(t=>tb.some(u=>u.startsWith(t.slice(0,4))||t.startsWith(u.slice(0,4))||lev(t,u,2)<=2)).length/ta.length}
 function descDoses(t){const o=new Set();for(const w of norm(t).replace(/(\d) (MG|G|MCG|ML|UI)\b/g,'$1$2').split(' ')){const m=w.match(/^(\d+(?:\.\d+)?)(MG|G|MCG|UI)?$/);if(!m)continue;let n=+m[1];if(m[2]==='G'||(!m[2]&&n<=2&&/G$/.test(w)))n*=1000;if(n>0)o.add(String(n))}return o}
@@ -928,7 +940,14 @@ async function albResolve(e){
     else{const r=await cimaFromText(e.desc);if(r){e.cima=r.nombre;const eq=r.pa.length&&r.pa[0].c?equivalents(r):[];if(eq[0]){e.k=eq[0].k;e.src='Parecido según CIMA'}}}
   }catch(err){}
 }
-let albProg=null,albPend=null,albMsg='',albChange='',albResolving=0;
+let albProg=null,albPend=null,albMsg='',albChange='',albResolving=0,albImgs={},albBig=false;
+const albCol=e=>!e.conf?'rgba(255,221,0,.55)':e.k?'rgba(70,200,100,.45)':'rgba(255,90,90,.5)';
+function albOverview(cur){const L=albLive(),keys=[...new Set(L.map(e=>e.box&&e.box.p).filter(k=>k&&albImgs[k]))];if(!keys.length)return'';
+  return `<div class="row" style="justify-content:space-between;align-items:center;margin-top:14px"><b>El albarán</b><button data-act="albzoom" style="min-height:40px">${albBig?'Reducir':'🔍 Ampliar'}</button></div>
+  <p class="mut" style="margin:2px 0 6px;font-size:13px"><span class="sw" style="background:rgba(255,221,0,.8)"></span> por revisar <span class="sw" style="background:rgba(70,200,100,.8)"></span> confirmado <span class="sw" style="background:rgba(255,90,90,.8)"></span> no está en la guía · Toca una línea para revisarla</p>
+  ${keys.map(k=>{const im=albImgs[k];return `<div class="albwrap"><div class="albimg${albBig?' big':''}"><img src="${im.url}" alt="Foto del albarán">${L.filter(e=>e.box&&e.box.p===k).map(e=>`<button class="band${e.id===cur?' cur':''}" data-act="albjump" data-id="${e.id}" aria-label="Revisar ${esc(e.desc)}" style="top:${(e.box.t*100-.15).toFixed(2)}%;height:${Math.max(.4,(e.box.b-e.box.t)*100+.3).toFixed(2)}%;left:${(e.box.l*100-.4).toFixed(2)}%;width:${((e.box.r-e.box.l)*100+.8).toFixed(2)}%;background:${albCol(e)}"></button>`).join('')}</div></div>`}).join('')}`}
+function albStrip(e){if(!e.box||!albImgs[e.box.p])return'';const im=albImgs[e.box.p],pad=.012,t=Math.max(0,e.box.t-pad),b=Math.min(1,e.box.b+pad),span=b-t;
+  return `<div class="albwrap" style="margin-top:8px;border-radius:12px;border:1px solid var(--line)"><div class="albstrip" style="aspect-ratio:${im.w}/${(span*im.h).toFixed(1)}"><img src="${im.url}" alt="" style="top:${(-t/span*100).toFixed(2)}%"><i style="top:${((e.box.t-t)/span*100).toFixed(2)}%;height:${((e.box.b-e.box.t)/span*100).toFixed(2)}%;left:${(e.box.l*100-.4).toFixed(2)}%;width:${((e.box.r-e.box.l)*100+.8).toFixed(2)}%;background:${albCol(e)}"></i></div></div><p class="mut" style="margin:4px 0 0;font-size:12px">Desliza para ver la línea entera →</p>`}
 async function ensureOcr(){if(ocr)return ocr;await libs();if(!window.Tesseract)throw new Error('libs');const base=new URL('v',location.href).href;
   ocr=await Tesseract.createWorker('spa',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(albProg)albProg(m)}});
   await ocr.setParameters({tessedit_pageseg_mode:'11'});return ocr}
@@ -947,7 +966,7 @@ async function albPrep(file){
   return{cv:c,sharp:cnt?sq/cnt-(sum/cnt)**2:0}}
 async function albRead(cv){const w=await ensureOcr();await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
   try{const {data}=await w.recognize(cv,{},{blocks:true,text:true});const rows=[];
-    for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])rows.push({y:l.bbox.y0,h:l.bbox.y1-l.bbox.y0,words:(l.words||[]).map(w=>({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1}))});
+    for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])rows.push({y:l.bbox.y0,h:l.bbox.y1-l.bbox.y0,words:(l.words||[]).map(w=>({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1}))});
     rows.sort((a,b)=>a.y-b.y);return{rows,W:cv.width,text:data.text||rows.map(r=>r.words.map(w=>w.t).join(' ')).join('\n')}}
   finally{try{await w.setParameters({tessedit_pageseg_mode:'11'})}catch(e){}}}
 const ALB_SHARP=80;
@@ -961,7 +980,9 @@ async function albPage(cv){rx.stage='reading';albSetProg('Leyendo el albarán…
   try{const o=await albRead(cv);h=albHeaderFields(o.text);({items,peds}=parseAlb(o.rows,o.W))}catch(e){}
   albProg=null;
   if(items.length<2&&hojaOK()){albSetProg('Probando con el lector de Google…');try{const t=await googleOCR(cv);if(t){const p2=parseAlb(t.split('\n').map(l=>({words:l.trim().split(/\s+/).map(t=>({t,x0:0,x1:0}))})),0);if(p2.items.length>items.length){items=p2.items;peds=p2.peds;h=albHeaderFields(t)}}}catch(e){}}
-  if(!rx)return;rx.pages=(rx.pages||0)+1;if(h.alb&&!rx.alb)rx.alb=h.alb;rx.peds=[...new Set([...(rx.peds||[]),...h.ped,...peds])];
+  if(!rx)return;rx.pages=(rx.pages||0)+1;
+  if(items.some(e=>e.box)){const key=rx.id+':'+rx.pages,sc=Math.min(1,1500/cv.width),c2=document.createElement('canvas');c2.width=Math.round(cv.width*sc);c2.height=Math.round(cv.height*sc);c2.getContext('2d').drawImage(cv,0,0,c2.width,c2.height);
+    albImgs[key]={url:c2.toDataURL('image/jpeg',.75),w:c2.width,h:c2.height};for(const e of items)if(e.box)e.box={p:key,t:e.box.t/cv.height,b:e.box.b/cv.height,l:e.box.l/cv.width,r:e.box.r/cv.width}}if(h.alb&&!rx.alb)rx.alb=h.alb;rx.peds=[...new Set([...(rx.peds||[]),...h.ped,...peds])];
   rx.exp.push(...items);rx.stage='alb';
   albMsg=items.length?`✓ Hoja ${rx.pages}: ${items.length} línea${items.length===1?'':'s'} leída${items.length===1?'':'s'}.`:'No he encontrado líneas de medicamentos en esta foto. Repítela más cerca, de frente y con buena luz.';
   saveRx();renderEnt();albResolving+=items.length;
@@ -990,9 +1011,10 @@ function renderAlb(v){
     ${blur?`<div class="note" style="font-size:16px">La foto parece <b>movida o desenfocada</b>. Si la repites, la lectura será mucho mejor.<div class="row mt"><button class="pri" data-act="albfoto" style="flex:1;min-height:52px">Repetir la foto</button><button data-act="albuse" style="flex:1;min-height:52px">Usar esta</button></div></div>`:albMsg?`<div class="${albMsg[0]==='✓'?'ok':'note'}" style="font-size:16px">${esc(albMsg)}</div>`:''}
     ${L.length?`<div class="tile" style="margin:10px 0;font-size:16px"><small>LEÍDO HASTA AHORA</small><div style="font-size:22px;font-weight:700;margin:4px 0">${L.length} línea${L.length===1?'':'s'} · ${L.reduce((a,e)=>a+e.qty,0)} unidades</div><div class="mut" id="albres2">${albResolving?'Buscando en el sistema… faltan '+albResolving:'✓ Buscado en el sistema'}</div></div>
       <button class="pri bigb" data-act="albgo">Comprobar las líneas →</button>
-      <button data-act="albfoto" style="width:100%;min-height:52px;margin-top:10px">📷 Añadir otra hoja del albarán</button>`
+      <div class="row mt" style="flex-wrap:nowrap"><button data-act="albfoto" style="flex:1;min-height:52px">📷 Otra hoja</button><button data-act="albgal" style="flex:1;min-height:52px">🖼 De la galería</button></div>${albOverview('')}`
     :`<p style="font-size:17px;line-height:1.5;margin:6px 0 12px">Haz una foto al albarán <b>de frente</b>, con <b>buena luz</b> y que la hoja ocupe toda la pantalla. La app leerá los medicamentos, las cantidades, los lotes y las caducidades.</p>
-      <button class="pri bigb" data-act="albfoto">📷 Hacer foto del albarán</button>`}
+      <button class="pri bigb" data-act="albfoto">📷 Hacer foto del albarán</button>
+      <button data-act="albgal" style="width:100%;min-height:52px;margin-top:10px">🖼 Elegir una foto o captura de la galería</button>`}
     <div class="row mt" style="flex-wrap:nowrap"><div style="flex:1"><label class="mut" for="rxalb">Nº de albarán</label><input id="rxalb" type="search" value="${esc(rx.alb||'')}" placeholder="—"></div><div style="flex:1"><label class="mut" for="rxped">Nº de pedido</label><input id="rxped" type="search" value="${esc((rx.peds||[]).join(', '))}" placeholder="—"></div></div>
     <div class="row mt"><button data-act="rxnoalb" style="flex:1;min-height:48px">No tengo albarán: contar cajas</button><button data-act="rxcancel" style="min-height:48px">Descartar</button></div>`;
     $('#rxalb').addEventListener('input',e=>{rx.alb=e.target.value.trim();saveRx()});$('#rxped').addEventListener('change',e=>{rx.peds=e.target.value.split(/[,;]+/).map(x=>x.trim()).filter(Boolean);saveRx()});return}
@@ -1003,20 +1025,21 @@ function renderAlb(v){
     v.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:4px 0">Paso 2 de 3 · Comprobar</h2><span class="mut">${i+1} de ${L.length}</span></div>
     <div class="bar"><i style="width:${Math.round(done/L.length*100)}%"></i></div>
     ${sure.length>1?`<button data-act="albbulk" style="width:100%;min-height:48px;margin:10px 0 0">✓ Confirmar de golpe las ${sure.length} que ya están asociadas</button>`:''}
-    <div class="tile" style="margin-top:12px"><small>EN EL ALBARÁN</small>
+    <div class="tile" style="margin-top:12px"><small>EN EL ALBARÁN</small>${albStrip(e)}
       <div style="font-weight:700;font-size:18px;margin:4px 0">${esc(e.desc||'(sin descripción)')}</div>
       <div class="mut">${e.cn?'CN '+esc(e.cn):e.ref?'Código '+esc(e.ref):''}${e.fixed?' <span class="cb" style="background:#FFF4C2;color:#4A3300">se leyó '+esc(e.fixed)+'</span>':''}</div>
-      <div class="row" style="margin-top:10px;flex-wrap:nowrap;gap:8px"><label style="flex:0 0 74px" class="mut">Cantidad<input class="albin" data-f="qty" data-id="${e.id}" type="number" inputmode="numeric" min="0" value="${e.qty}" style="font-size:20px;font-weight:700"></label>
+      <div class="mut" style="font-size:12px;margin-top:8px">Leído del albarán. Si algo no es correcto, tócalo y corrígelo:</div>
+      <div class="row" style="margin-top:4px;flex-wrap:nowrap;gap:8px"><label style="flex:0 0 74px" class="mut">Cantidad<input class="albin" data-f="qty" data-id="${e.id}" type="number" inputmode="numeric" min="0" value="${e.qty}" style="font-size:20px;font-weight:700"></label>
       <label style="flex:1" class="mut">Lote<input class="albin" data-f="lote" data-id="${e.id}" value="${esc(lt.lote)}" placeholder="—"></label>
-      <label style="flex:1" class="mut">Caducidad<input class="albin" data-f="cad" data-id="${e.id}" type="month" value="${esc((lt.cad||'').slice(0,7))}"></label></div></div>
+      <label style="flex:1" class="mut">Caducidad<input class="albin" data-f="cad" data-id="${e.id}" inputmode="numeric" maxlength="7" placeholder="MM/AAAA" value="${esc(fmtCad(lt.cad))}"></label></div></div>
     <div class="tile" style="margin-top:10px;border:2px solid ${e.k?'var(--pri)':'#E0A800'}"><small>EN EL SISTEMA</small>
       ${e.k?albMedHTML(e.k)+`<div class="mut" style="margin-top:6px;font-size:13px">${/compru/.test(e.src||'')?'<b style="color:#A35F00">⚠ '+esc(e.src)+'</b>':esc(e.src||'')}${e.cima&&e.src&&!/asociado/.test(e.src)?' · CIMA: '+esc(e.cima):''}</div>`:`<div style="font-size:17px;margin:6px 0">${e.cima?'CIMA: <b>'+esc(e.cima)+'</b><br>':''}No lo encuentro en la guía.</div>`}</div>
     ${albChange===e.id?`<div class="tile" style="margin-top:10px"><small>BUSCAR EL MEDICAMENTO CORRECTO</small><input id="albq" type="search" placeholder="Nombre, principio activo o CN" style="margin-top:6px" autocomplete="off"><div id="albr" class="mt"></div>
         <div class="row mt"><button data-act="albnok" style="flex:1">No está en la guía</button><button data-act="albdel" style="flex:1;color:#C62828">Quitar esta línea</button></div></div>`
       :`<p style="font-size:19px;font-weight:700;text-align:center;margin:16px 0 8px">${e.k?'¿Es este medicamento?':'¿Qué medicamento es?'}</p>
       <div class="row" style="flex-wrap:nowrap">${e.k?`<button class="pri" data-act="albyes" style="flex:1;min-height:64px;font-size:20px">✓ Sí</button>`:''}<button data-act="albno" style="flex:1;min-height:64px;font-size:19px">${e.k?'✗ No, cambiar':'Buscarlo'}</button></div>`}
-    <div class="row mt"><button data-act="albprev" ${i?'':'disabled'} style="flex:1">← Anterior</button><button data-act="albskip" style="flex:1">Saltar →</button></div>`;
-    document.querySelectorAll('.albin').forEach(x=>x.addEventListener('change',albEdit));
+    <div class="row mt"><button data-act="albprev" ${i?'':'disabled'} style="flex:1">← Anterior</button><button data-act="albskip" style="flex:1">Saltar →</button></div>${albOverview(e.id)}`;
+    document.querySelectorAll('.albin').forEach(x=>{x.addEventListener('change',albEdit);x.addEventListener('focusout',albEdit)});
     const q=$('#albq');if(q){q.addEventListener('input',()=>albSearch(q.value));q.value=e.desc.split(' ').slice(0,2).join(' ');albSearch(q.value)}return}
   if(st==='check'){
     v.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:4px 0">Paso 3 de 3 · Las cajas</h2><span class="mut" id="albcnt"></span></div>
@@ -1035,7 +1058,9 @@ function renderAlb(v){
     <div class="row mt"><button data-act="albcheck" style="flex:1">← Volver a las cajas</button></div>`;return}
 }
 function albEdit(ev){const t=ev.target,e=albLive().find(x=>x.id===t.dataset.id);if(!e)return;const f=t.dataset.f;
-  if(f==='qty'){e.qty=Math.max(0,parseInt(t.value)||0)}else{if(!e.lotes.length)e.lotes.push({lote:'',cad:'',q:e.qty});if(f==='lote')e.lotes[0].lote=t.value.trim();else e.lotes[0].cad=t.value?toCad(t.value.slice(5,7)+'/'+t.value.slice(0,4)):''}saveRx()}
+  if(f==='qty'){e.qty=Math.max(0,parseInt(t.value)||0)}else{if(!e.lotes.length)e.lotes.push({lote:'',cad:'',q:e.qty});if(f==='lote')e.lotes[0].lote=t.value.trim();else{e.lotes[0].cad=cadIn(t.value);t.value=fmtCad(e.lotes[0].cad)||t.value}}saveRx()}
+function cadIn(v){v=String(v).trim();const d=v.replace(/\D/g,'');if(/^\d{1,2}[\/\-.]\d{2,4}$/.test(v)||/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(v))return toCad(v.replace(/[\-.]/g,'/'))||'';if(d.length===6)return toCad(d.slice(0,2)+'/'+d.slice(2));if(d.length===4)return toCad(d.slice(0,2)+'/'+d.slice(2));return ''}
+document.addEventListener('input',e=>{const t=e.target;if(t.placeholder==='MM/AAAA'&&e.inputType!=='deleteContentBackward'){let d=t.value.replace(/\D/g,'').slice(0,6);t.value=d.length>2?d.slice(0,2)+'/'+d.slice(2):d}});
 let albST;function albSearch(q){clearTimeout(albST);albST=setTimeout(async()=>{const box=$('#albr');if(!box)return;q=q.trim();if(!q){box.innerHTML='';return}
   let res=search(q).slice(0,8).map(m=>m.k),note='';const d=q.replace(/\D/g,'');
   if(/^\d{6,7}$/.test(q)){const cn=d.slice(0,6);if(links.has(cn)&&BY[links.get(cn).k])res=[links.get(cn).k,...res];else{box.innerHTML='<div class="mut">Buscando el CN en CIMA…</div>';const r=await cima(cn);if(r.nombre){note='CIMA: '+r.nombre;const eq=equivalents(r).map(m=>m.k),mt=matchText(r.nombre).map(x=>x.m.k);res=[...new Set([...eq,...mt,...res])].slice(0,8)}else note='Ese CN no está en CIMA'}}
@@ -1112,7 +1137,7 @@ function horariosHTML(){const all=allArr(),provs=[...new Set(all.map(r=>r.prov))
   if(!provs.length)return'<div class="empty">Cuando apuntéis unas cuantas llegadas, aquí verás a qué hora suele llegar cada empresa.</div>';
   return `<ul class="list">${provs.map(p=>{const n=all.filter(r=>r.prov===p).length;const days=[1,2,3,4,5,6,0].map(dw=>{const st=stats(p,dw);return st&&st.byDay?`${DIAS[dw].slice(0,3)} ${fromMin(st.from)}–${fromMin(st.to)}`:''}).filter(Boolean);const g=stats(p,-1);
     return `<li style="padding:10px 14px"><b>${esc(p)}</b> <span class="mut">· ${n} llegada${n===1?'':'s'} apuntada${n===1?'':'s'}</span><br><span class="mut">${g?'En general: '+fromMin(g.from)+'–'+fromMin(g.to):'Faltan datos (mínimo 3 llegadas)'}${days.length?'<br>'+days.join(' · '):''}</span></li>`}).join('')}</ul>`}
-$('#albpic').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)albFile(f)});
+['#albpic','#albpic2'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)albFile(f)}));
 window.addEventListener('online',arrSend);setTimeout(arrSend,5000);
 async function rxFlushPend(){const pend=ls.get('rxPend',[]);if(!pend.length||!hojaOK())return;const left=[];for(const rows of pend){try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({accion:'entradas',clave:cfg.clave,filas:rows})});const j=await r.json();if(!j.ok)left.push(rows)}catch(e){left.push(rows)}}ls.set('rxPend',left)}
 window.addEventListener('online',rxFlushPend);setTimeout(rxFlushPend,4000);
