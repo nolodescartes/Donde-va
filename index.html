@@ -941,7 +941,8 @@ async function albResolve(e){
   }catch(err){}
 }
 let albIAerr='';
-async function albIA(cv){albIAerr='';const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({accion:'albaran',clave:cfg.clave,img:jpeg64(cv,2200)})});const j=await r.json();
+async function albIA(cv){albIAerr='';const ac=new AbortController(),t0=Date.now(),to=setTimeout(()=>ac.abort(),120000),tick=setInterval(()=>albSetProg('Leyendo el albarán con IA… '+Math.round((Date.now()-t0)/1000)+' s'+(Date.now()-t0>20000?' (a veces tarda hasta 2 minutos)':'')),1000);
+  let j;try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({accion:'albaran',clave:cfg.clave,img:jpeg64(cv,2200)}),signal:ac.signal});j=await r.json()}catch(e){albIAerr=ac.signal.aborted?'ha tardado demasiado':'sin conexión';return null}finally{clearTimeout(to);clearInterval(tick)}
   if(!j.ok){albIAerr=j.error==='sin_clave'?'falta la clave de Gemini en el Script':j.error==='clave'?'clave de la hoja incorrecta':'error '+(j.detalle||j.error||'');return null}return j.datos}
 function albFromIA(d){return (d.lineas||[]).map((l,i)=>{const b=Array.isArray(l.box_2d)&&l.box_2d.length===4?l.box_2d.map(Number):null;const q=parseInt(l.cantidad)||0;
   const lotes=(Array.isArray(l.lotes)?l.lotes:[]).map(x=>({lote:String(x.lote||'').trim(),cad:cadIn(String(x.caducidad||'')),q:parseInt(x.cantidad)||0})).filter(x=>x.lote||x.cad);
