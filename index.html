@@ -256,7 +256,7 @@ function gsHint(r){if(!r||!/^(\]d2)?01\d{14}/.test(r))return'';const many=/10|21
 const lotSusp=l=>!!l&&(l.length>20||/^[A-Z0-9]{3,}21[A-Z0-9]{8,}$/i.test(l));
 const cfgLink=()=>location.origin+location.pathname+'?hoja='+encodeURIComponent(cfg.url)+'&clave='+encodeURIComponent(cfg.clave);
 const loaded={};function loadJS(src){return loaded[src]||(loaded[src]=new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{delete loaded[src];ko()};document.head.appendChild(e)}))}
-const libs=()=>Promise.all([loadJS('v/zxing-reader.js'),loadJS('v/tesseract.min.js')]).catch(()=>{});
+let TB='v';const libs=()=>Promise.all([loadJS('v/zxing-reader.js').catch(()=>{}),loadJS('v/tesseract.min.js').then(()=>{TB='v'},()=>loadJS('donde-va/v/tesseract.min.js').then(()=>{TB='donde-va/v'}))]).catch(()=>{});
 function zx(){if(!zxReady&&window.ZXingWASM){ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('v/'+p,location.href).href:pre+p}});zxReady=true}return zxReady}
 const video=$('#video'),canvas=document.createElement('canvas'),bcan=document.createElement('canvas');
 function state(t,on){$('#msg').textContent=t;$('#dot').classList.toggle('on',!!on)}
@@ -956,7 +956,7 @@ function albOverview(cur){const L=albLive(),keys=[...new Set(L.map(e=>e.box&&e.b
   ${keys.map(k=>{const im=albImgs[k];return `<div class="albwrap"><div class="albimg${albBig?' big':''}"><img src="${im.url}" alt="Foto del albarán">${L.filter(e=>e.box&&e.box.p===k).map(e=>`<button class="band${e.id===cur?' cur':''}" data-act="albjump" data-id="${e.id}" aria-label="Revisar ${esc(e.desc)}" style="top:${(e.box.t*100-.15).toFixed(2)}%;height:${Math.max(.4,(e.box.b-e.box.t)*100+.3).toFixed(2)}%;left:${(e.box.l*100-.4).toFixed(2)}%;width:${((e.box.r-e.box.l)*100+.8).toFixed(2)}%;background:${albCol(e)}"></button>`).join('')}</div></div>`}).join('')}`}
 function albStrip(e){if(!e.box||!albImgs[e.box.p])return'';const im=albImgs[e.box.p],pad=.012,t=Math.max(0,e.box.t-pad),b=Math.min(1,e.box.b+pad),span=b-t;
   return `<div class="albwrap" style="margin-top:8px;border-radius:12px;border:1px solid var(--line)"><div class="albstrip" style="aspect-ratio:${im.w}/${(span*im.h).toFixed(1)}"><img src="${im.url}" alt="" style="top:${(-t/span*100).toFixed(2)}%"><i style="top:${((e.box.t-t)/span*100).toFixed(2)}%;height:${((e.box.b-e.box.t)/span*100).toFixed(2)}%;left:${(e.box.l*100-.4).toFixed(2)}%;width:${((e.box.r-e.box.l)*100+.8).toFixed(2)}%;background:${albCol(e)}"></i></div></div><p class="mut" style="margin:4px 0 0;font-size:12px">Desliza para ver la línea entera →</p>`}
-async function ensureOcr(){if(ocr)return ocr;await libs();if(!window.Tesseract)throw new Error('libs');const base=new URL('v',location.href).href;
+async function ensureOcr(){if(ocr)return ocr;await libs();if(!window.Tesseract)throw new Error('libs');const base=new URL(TB,location.href).href;
   ocr=await Tesseract.createWorker('spa',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(albProg)albProg(m)}});
   await ocr.setParameters({tessedit_pageseg_mode:'11'});return ocr}
 async function albPrep(file){
