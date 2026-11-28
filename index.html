@@ -31,7 +31,7 @@ main{max-width:760px;margin:0 auto;padding:16px 16px}
 button,.btn{font:inherit;font-size:16px;min-height:44px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #FF6A3D;outline-offset:2px}
 .pri{background:var(--pri);border:0;color:#fff;font-family:var(--disp);font-weight:800}
-input[type=search],input[type=time],textarea{font:inherit;font-size:16px;width:100%;min-height:52px;padding:10px 16px;border-radius:16px;border:1.5px solid #CFE3D8;background:var(--card);color:var(--ink)}
+input[type=search],input[type=time],input[type=number],input[type=month],.albin,textarea{font:inherit;font-size:16px;width:100%;min-height:52px;padding:10px 16px;border-radius:16px;border:1.5px solid #CFE3D8;background:var(--card);color:var(--ink)}
 textarea{min-height:90px}
 .searchbox{position:relative}.searchbox svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none}.searchbox input{padding-left:46px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mt{margin-top:12px}.mut{color:var(--mut);font-size:14px}
@@ -102,7 +102,10 @@ nav svg{width:24px;height:24px}
 .rxl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}
 .rxin{font:inherit;font-size:15px;min-height:42px;padding:6px 10px;border-radius:10px;border:1.5px solid #CFE3D8;background:#fff;color:var(--ink);width:100%}
 #cadf button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:transparent}
-.bigb{width:100%;min-height:72px;font-size:21px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px}
+.albin{width:100%;box-sizing:border-box;min-width:0;margin-top:2px;padding:10px 8px!important}label.mut{display:block}
+.spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--pri);border-radius:50%;margin:0 auto;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pri)}
+.tile small{display:block}.bigb{width:100%;min-height:72px;font-size:21px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.pbtn{min-height:76px;font-size:19px;font-weight:700;border-radius:18px;background:var(--card);border:2px solid var(--line);color:var(--brand);font-family:var(--disp)}
 .arrc{display:flex;flex-direction:column;gap:10px;background:var(--soft);border:2px solid var(--pri);border-radius:18px;padding:14px;margin-top:12px;font-size:16px}.arrc.done{border-color:var(--line);background:var(--card)}.pbtn[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
 .arrc .pri{min-height:56px;font-size:18px;border-radius:16px}
@@ -118,6 +121,7 @@ nav svg{width:24px;height:24px}
 </header>
 <main>
 <section id="v-scan">
+  <input type="file" id="albpic" accept="image/*" capture="environment" hidden>
   <div id="scanslot"><div id="camwrap">
   <div class="cam" id="cam">
     <video id="video" playsinline muted></video>
@@ -196,7 +200,7 @@ function matchText(text){
 /* ---------- vistas comunes ---------- */
 function chip(m){const z=zone(m.u);return `<span class="chip" style="--k:${gcol(z.g)}">${esc(m.u)}</span>`}
 const isCN=c=>/^\d{6}$/.test(c);
-const keyLabel=c=>isCN(c)?'CN '+c:'código '+String(c).slice(1);
+const keyLabel=c=>isCN(c)?'CN '+c:String(c)[0]==='R'?'artículo '+String(c).slice(1):'código '+String(c).slice(1);
 function fKey(raw){const v=String(raw).replace(/\x1d/g,'');let m=v.match(/^(?:\]d2)?01(\d{14})/);let g=m?m[1]:'';if(!g){const d=v.replace(/\D/g,'');if(d.length===v.length&&[8,12,13,14].includes(d.length))g=d.padStart(14,'0')}if(!g||/^0?847000/.test(g)||/^0847000/.test(g))return '';return 'G'+g}
 function cnFor(k){for(const [c,v] of links)if(v.k===k&&isCN(c))return c;return ''}
 function codeFor(k){for(const [c,v] of links)if(v.k===k&&!isCN(c))return c.slice(1);return ''}
@@ -261,11 +265,7 @@ async function startCam(){
     $('#snap').hidden=false;
     $('#off').hidden=true;$('#guide').hidden=false;$('#stop').hidden=false;
     resume();
-    if(!ocr){state('Preparando el lector (solo la primera vez)…',true);await libs();if(!window.Tesseract)throw new Error('libs');
-      const base=new URL('v',location.href).href;
-      ocr=await Tesseract.createWorker('spa',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true});
-      await ocr.setParameters({tessedit_pageseg_mode:'11'});
-    }
+    if(!ocr){state('Preparando el lector (solo la primera vez)…',true);await ensureOcr()}
     if(!locked)state(mode==='cn'?'Apunta al código cuadrado de la caja':'Buscando… apunta al nombre del medicamento',true);
   }catch(e){state(e&&e.name==='NotAllowedError'?'Has denegado la cámara. Permítela en los ajustes del navegador.':'No se pudo abrir la cámara.')}
 }
@@ -399,7 +399,23 @@ document.addEventListener('click',e=>{
   else if(a==='entsec'){const id=b.dataset.s;entOpen.has(id)?entOpen.delete(id):entOpen.add(id);renderEnt()}
   else if(a==='rxend'){if(b.dataset.sure)rxEnd();else{b.dataset.sure=1;b.textContent='Toca otra vez para guardar'}}
   else if(a==='rxcancel'){if(b.dataset.sure){if(stream)stopCam();rx=null;saveRx();renderEnt()}else{b.dataset.sure=1;b.textContent='¿Descartar todo?'}}
-  else if(a==='rxinc'||a==='rxdec'){const l=rx&&rx.lines.find(x=>x.id===b.dataset.id);if(!l)return;l.qty=Math.max(0,l.qty+(a==='rxinc'?1:-1));if(!l.qty)rx.lines=rx.lines.filter(x=>x!==l);saveRx();renderRxLines()}
+  else if(a==='rxinc'||a==='rxdec'){const l=rx&&rx.lines.find(x=>x.id===b.dataset.id);if(!l)return;l.qty=Math.max(0,l.qty+(a==='rxinc'?1:-1));if(!l.qty)rx.lines=rx.lines.filter(x=>x!==l);saveRx();renderRxLines();albList()}
+  else if(a==='albfoto'){albMsg='';const i=$('#albpic');i.value='';i.click()}
+  else if(a==='albuse'){if(albPend){const c=albPend;albPend=null;albMsg='';albPage(c)}}
+  else if(a==='albgo'){const L=albLive();if(!L.length)return;rx.stage='conf';const i=L.findIndex(e=>!e.conf);rx.ci=i<0?0:i;albChange='';saveRx();renderEnt();scrollTo(0,0)}
+  else if(a==='rxnoalb'){rx.stage='free';saveRx();renderEnt()}
+  else if(a==='albyes'){const e=albLive()[rx.ci];if(e){albConfirm(e);albNextConf()}}
+  else if(a==='albno'){const e=albLive()[rx.ci];if(e){albChange=e.id;renderEnt()}}
+  else if(a==='albpick'){const e=albLive()[rx.ci];if(e&&BY[b.dataset.k]){e.k=b.dataset.k;e.src='Elegido a mano';albConfirm(e);albNextConf()}}
+  else if(a==='albnok'){const e=albLive()[rx.ci];if(e){e.k='';e.conf=true;albNextConf()}}
+  else if(a==='albdel'){const e=albLive()[rx.ci];if(e){if(b.dataset.sure){e.del=true;rx.ci=Math.max(0,Math.min(rx.ci,albLive().length-1));albNextConf()}else{b.dataset.sure=1;b.textContent='Toca otra vez para quitarla'}}}
+  else if(a==='albprev'){rx.ci=Math.max(0,(rx.ci||0)-1);albChange='';saveRx();renderEnt()}
+  else if(a==='albskip'){const L=albLive();rx.ci=((rx.ci||0)+1)%L.length;albChange='';if(L.every(e=>e.conf))rx.stage='check';saveRx();renderEnt()}
+  else if(a==='albbulk'){albLive().filter(e=>!e.conf&&e.sure&&e.k).forEach(albConfirm);albNextConf()}
+  else if(a==='albfull'||a==='albinc'||a==='albdec'){const e=albLive().find(x=>x.id===b.dataset.id);if(!e)return;e.got=a==='albfull'?e.qty:Math.max(0,e.got+(a==='albinc'?1:-1));saveRx();albList()}
+  else if(a==='albsum'){const pend=albLive().filter(e=>e.got===0).length;if(pend&&!b.dataset.sure){b.dataset.sure=1;b.textContent=`Quedan ${pend} sin contar. Toca otra vez para seguir`;return}if(stream)stopCam();rx.stage='sum';saveRx();renderEnt();scrollTo(0,0)}
+  else if(a==='albback'){rx.stage='conf';rx.ci=0;albChange='';saveRx();renderEnt()}
+  else if(a==='albcheck'){rx.stage='check';saveRx();renderEnt()}
   else if(a==='cadf')cadFilter(+b.dataset.m);
   else if(a==='cnnext'){pendingCN='';lastText='';$('#out').innerHTML='';locked=null;stream?(resume(),state('Buscando… apunta al nombre o al código',true)):state('Cámara apagada',false)}
   else if(a==='cnmanual'){const v=($('#cnin').value||'').replace(/\D/g,'').slice(0,6);if(v.length!==6){$('#cnin').focus();return}go('scan');pendingCN=v;locked='cn';cnPanel()}
@@ -508,7 +524,7 @@ const hojaOK=()=>/^https:\/\/script\.google(usercontent)?\.com\//.test(cfg.url)&
 async function queueSave(cn,k){
   const m=BY[k];if(!m)return;const z=zone(m.u);let ci='',ck='';
   if(isCN(cn))try{const r=await cima(cn);if(r.nombre){ci=r.nombre;const v=compare(r,m);ck=v==='ok'?'Coincide':v==='dose'?'Dosis distinta':'No coincide'}else if(r.none)ck='No está en CIMA'}catch(e){}
-  if(!isCN(cn))ck='Código extranjero (sin CN)';
+  if(!isCN(cn))ck=String(cn)[0]==='R'?'Código de artículo del albarán':'Código extranjero (sin CN)';
   if(m.extra)ck='Añadido a mano (no está en la guía)';
   queue=queue.filter(o=>o.cn!==cn);queue.push({accion:'guardar',cn,k,sap:m.sap,pa:m.pa,den:m.den||m.note,ubic:m.u,grupo:GROUPS[z.g],cima:ci,check:ck});
   ls.set('colaHoja',queue);flush();
@@ -525,7 +541,7 @@ async function flush(){
     }
     const r=await fetch(cfg.url+(cfg.url.includes('?')?'&':'?')+'clave='+encodeURIComponent(cfg.clave));
     const j=await r.json();if(!j.ok)throw new Error(j.error==='clave'?'La clave no coincide con la de la hoja.':'No se ha podido leer la hoja.');
-    const nl=new Map();let addedX=false;for(const f of j.filas||[]){const raw=String(f.cn).trim(),cn=/^G\d{14}$/.test(raw)?raw:raw.replace(/\D/g,'').padStart(6,'0').slice(-6);if(!BY[f.k]&&/^n/.test(f.k)&&f.pa&&f.u&&Z[f.u]){addMed({k:f.k,u:f.u,pa:f.pa,den:f.den,sap:f.sap});addedX=true}if(BY[f.k]&&(/^\d{6}$/.test(raw)||/^G\d{14}$/.test(raw)))nl.set(cn,{k:f.k,n:nameOf(BY[f.k])})}
+    const nl=new Map();let addedX=false;for(const f of j.filas||[]){const raw=String(f.cn).trim(),cn=/^G\d{14}$/.test(raw)||/^R./.test(raw)?raw:raw.replace(/\D/g,'').padStart(6,'0').slice(-6);if(!BY[f.k]&&/^n/.test(f.k)&&f.pa&&f.u&&Z[f.u]){addMed({k:f.k,u:f.u,pa:f.pa,den:f.den,sap:f.sap});addedX=true}if(BY[f.k]&&(/^\d{6}$/.test(raw)||/^G\d{14}$/.test(raw)||/^R./.test(raw)))nl.set(cn,{k:f.k,n:nameOf(BY[f.k])})}
     for(const op of queue){if(op.accion==='guardar')nl.set(op.cn,{k:op.k,n:nameOf(BY[op.k])});else nl.delete(op.cn)}
     links=nl;ls.set('cnLinks',Object.fromEntries(links));if(addedX)saveExtras();lastSync=Date.now();syncErr='';
   }catch(e){syncErr=e&&e.message&&!/fetch|network|json/i.test(e.message)?e.message:'Sin conexión con la hoja. Se guardará cuando vuelva la conexión.'}
@@ -705,26 +721,29 @@ function parseGS1(raw){
   if(c&&/^\d{6}$/.test(c)){const y=2000+ +c.slice(0,2),mo=+c.slice(2,4);let d=+c.slice(4,6);if(!d)d=new Date(y,mo,0).getDate();cad=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
   return {gtin:o['01']||'',lote:(o['10']||'').replace(/\x1d/g,''),cad,serie:(o['21']||'').replace(/\x1d/g,'')};
 }
-let rx=ls.get('rx',null),rxHist=ls.get('rxHist',[]),rxLast={key:'',t:0},entRows=null;
+let rx=ls.get('rx',null),rxHist=ls.get('rxHist',[]),rxLast={key:'',t:0},entRows=null;if(rx&&rx.stage==='reading')rx.stage='alb';
 const saveRx=()=>ls.set('rx',rx);
 const monthsLeft=cad=>{if(!cad)return null;const d=new Date(cad+'T00:00:00');return (d-new Date())/(30.44*864e5)};
 function cadBadge(cad){const m=monthsLeft(cad);if(m===null)return'';if(m<0)return'<span class="cb" style="background:#C62828;color:#fff">CADUCADO</span>';if(m<3)return'<span class="cb" style="background:#E0A800;color:#1B1400">caduca en &lt;3 meses</span>';if(m<6)return'<span class="cb" style="background:#FFF4C2;color:#4A3300">&lt;6 meses</span>';return''}
 const fmtCad=c=>c?c.slice(5,7)+'/'+c.slice(0,4):'';
 function rxStart(arr){const L=llegadas.find(x=>x.id===arr);const who=(($('#rxwho')||{}).value||ls.get('rxWho','')).trim();ls.set('rxWho',who);
-  rx={id:Date.now().toString(36),start:new Date().toISOString(),alb:'',who,prov:L?L.prov:'',arr:L?L.id:'',lines:[],serials:[]};entFlash='';saveRx();renderEnt()}
+  rx={id:Date.now().toString(36),start:new Date().toISOString(),alb:'',who,prov:L?L.prov:'',arr:L?L.id:'',lines:[],serials:[],stage:'alb',exp:[],peds:[]};entFlash='';albMsg='';saveRx();renderEnt()}
 function rxFind(key,k,lote,cad){return rx.lines.find(l=>(k?l.k===k:l.code===key)&&l.lote===lote&&l.cad===cad)}
 async function rxScan(key,g,how){
   if(!rx)return;lastAct=Date.now();g=g||{};const now=Date.now();
   if(g.serie&&rx.serials.includes((key||'')+'|'+g.serie)){toast('Esta caja ya está contada',true);return}
   if(!g.serie&&rxLast.key===key&&now-rxLast.t<2500)return;rxLast={key,t:now};
+  const albM=rx.stage&&rx.stage!=='free';
+  if(albM){if(rx.stage!=='check')return;if(await albScan(key,g)){if(g.serie)rx.serials.push((key||'')+'|'+g.serie);saveRx();return}toast('Esta caja no está en el albarán',true)}
   let k=key&&links.has(key)&&BY[links.get(key).k]?links.get(key).k:'';let name=k?BY[k].pa:'';
   if(g.serie)rx.serials.push((key||'')+'|'+g.serie);
   let l=rxFind(key,k,g.lote||'',g.cad||'');
   if(l){l.qty++}else{l={id:now.toString(36)+Math.random().toString(36).slice(2,5),key:key||'',code:key||'',k,name:name||(key?keyLabel(key):'Sin código'),lote:g.lote||'',cad:g.cad||'',qty:1};rx.lines.unshift(l)}
-  saveRx();vib();toast('＋ '+l.name+(l.lote?' · lote '+l.lote:'')+(l.cad?' · cad '+fmtCad(l.cad):''),false,monthsLeft(l.cad)!==null&&monthsLeft(l.cad)<3);renderRxLines();
-  if(!k&&key&&isCN(key)){try{const r=await cima(key);if(r.nombre){l.name=r.nombre;const eq=equivalents(r);if(eq.length&&eq.every(e=>e.u===eq[0].u)){l.k=eq[0].k;link(key,l.k);l.name=BY[l.k].pa}saveRx();renderRxLines()}}catch(e){}}
+  saveRx();vib();if(albM)albList();else{toast('＋ '+l.name+(l.lote?' · lote '+l.lote:'')+(l.cad?' · cad '+fmtCad(l.cad):''),false,monthsLeft(l.cad)!==null&&monthsLeft(l.cad)<3);renderRxLines()}
+  if(!k&&key&&isCN(key)){try{const r=await cima(key);if(r.nombre){l.name=r.nombre;const eq=equivalents(r);if(eq.length&&eq.every(e=>e.u===eq[0].u)){l.k=eq[0].k;link(key,l.k);l.name=BY[l.k].pa}saveRx();renderRxLines();albList()}}catch(e){}}
 }
 function rxAddMed(k){if(!rx||!BY[k])return;const now=Date.now();if(rxLast.key==='k:'+k&&now-rxLast.t<6000)return;rxLast={key:'k:'+k,t:now};
+  if(rx.stage&&rx.stage!=='free'){if(rx.stage!=='check')return;const e=albLive().find(x=>x.k===k);if(e){e.got++;saveRx();vib();toast(`${BY[k].pa}: ${e.got} de ${e.qty} · leído por el nombre`,false,true);albList();return}}
   let l=rxFind('',k,'','');if(l)l.qty++;else{l={id:now.toString(36),key:'',code:cnFor(k)||'',k,name:BY[k].pa,lote:'',cad:'',qty:1};rx.lines.unshift(l)}
   saveRx();vib();toast('＋ '+l.name+' · sin código: escribe lote y caducidad',false,true);renderRxLines()}
 let toastT;function toast(t,warn,hl){const e=$('#rxtoast');if(!e)return;e.textContent=t;e.style.background=warn?'#C62828':hl?'#A35F00':'var(--brand)';e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
@@ -739,6 +758,7 @@ function renderRxLines(){
 }
 function renderEnt(){
   const v=$('#v-ent');if(!v)return;
+  if(rx&&rx.stage&&rx.stage!=='free'){renderAlb(v);return}
   if(rx){
     v.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:4px 0">Recepción en curso</h2><span class="mut" id="rxcount"></span></div>
     <p class="mut" style="margin:0 0 8px">${rx.prov?'<b>'+esc(rx.prov)+'</b> · ':''}${new Date(rx.start).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}${rx.who?' · '+esc(rx.who):''}</p>
@@ -759,9 +779,11 @@ function renderEnt(){
       <div class="row mt"><button class="pri" data-act="arrsave" style="flex:1;min-height:56px;font-size:18px">Guardar cambios</button></div>
       <div class="row mt"><button data-act="arrcancel" style="flex:1;min-height:48px">Volver sin cambiar</button><button data-act="arrdel" style="flex:1;min-height:48px;color:#C62828">Borrar este reparto</button></div>`;return}
     if(entStep==='pick'){
-      const all=provList();
+      const d0=new Date(),now=d0.getHours()*60+d0.getMinutes(),today=dayStr(d0),A=allArr();
+      const sc=p=>{if(A.some(r=>r.prov===p&&r.fecha===today))return -1;const st=stats(p,d0.getDay());return st&&now>=st.from-40&&now<=st.to+40?2:0};
+      const all=provList().map((p,i)=>({p,i,s:sc(p)})).sort((a,b)=>b.s-a.s||a.i-b.i).map(o=>o.p),likely=new Set(all.filter(p=>sc(p)===2));
       v.innerHTML=`<h2 style="margin-top:4px">¿De qué empresa es el reparto?</h2><p class="mut" style="margin-top:-4px">Toca la empresa. Se apunta la hora ahora mismo.</p>
-      <div class="pgrid">${all.map(p=>`<button class="pbtn" data-act="arrp" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <div class="pgrid">${all.map(p=>`<button class="pbtn" data-act="arrp" data-p="${esc(p)}"${likely.has(p)?' style="border-color:var(--pri)"':''}>${esc(p)}${likely.has(p)?'<br><span style="font:500 12px Inter,sans-serif;color:var(--mut,#5b6b63)">suele llegar ahora</span>':''}</button>`).join('')}</div>
       <label class="mut" for="arrnew" style="display:block;margin-top:16px">¿Otra empresa? Escribe el nombre</label><div class="row" style="flex-wrap:nowrap"><input id="arrnew" type="search" placeholder="Nombre de la empresa" style="flex:1"><button data-act="arrother">Apuntar</button></div>
       <div class="row mt"><button data-act="arrcancel" style="flex:1;min-height:52px">Volver</button></div>`;return}
     const today=dayStr(new Date()),revd=new Set(llegadas.filter(l=>l.rev).map(l=>l.id)),pend=allArr().filter(l=>l.fecha===today).sort((a,b)=>String(b.hora).localeCompare(String(a.hora)));
@@ -801,8 +823,9 @@ function lotSearch(q){const box=$('#lotres');if(!box)return;q=q.trim().toUpperCa
   const rs=(entRows||[]).filter(r=>String(r.lote).toUpperCase().includes(q));
   box.innerHTML=rs.length?`<ul class="list">${rs.slice(0,50).map(r=>`<li style="padding:10px 14px"><b>${esc(r.med)}</b><br><span class="mut">Lote ${esc(r.lote)} · Cad ${fmtCad(r.cad)} · ${esc(r.qty)} ud · entró ${esc(String(r.fecha).slice(0,10))}${r.alb?' · Albarán '+esc(r.alb):''}${r.u?' · '+esc(r.u):''}</span></li>`).join('')}</ul>`:'<div class="empty">No hay entradas con ese lote.</div>'}
 async function rxEnd(){
-  if(!rx)return;const lines=rx.lines.filter(l=>l.qty>0);
-  const rows=lines.map(l=>{const m=BY[l.k];return{fecha:rx.start.slice(0,10),alb:rx.alb,who:rx.who,code:l.code?(isCN(l.code)?l.code:l.code.slice(1)):'',sap:m?m.sap:'',med:m?m.pa:l.name,u:m?m.u:'',grupo:m?GROUPS[zone(m.u).g]:'',lote:l.lote,cad:l.cad,qty:l.qty,k:l.k,rx:rx.id,prov:rx.prov||''}});
+  if(!rx)return;const lines=rx.lines.filter(l=>l.qty>0),albM=rx.stage&&rx.stage!=='free'&&rx.exp&&rx.exp.length,ped=(rx.peds||[]).join(', ');
+  const rows=lines.map(l=>{const m=BY[l.k];return{fecha:rx.start.slice(0,10),alb:rx.alb,who:rx.who,code:l.code?(isCN(l.code)?l.code:l.code.slice(1)):'',sap:m?m.sap:'',med:m?m.pa:l.name,u:m?m.u:'',grupo:m?GROUPS[zone(m.u).g]:'',lote:l.lote,cad:l.cad,qty:l.qty,k:l.k,rx:rx.id,prov:rx.prov||'',ped,esp:albM?0:'',inc:albM?'No está en el albarán':''}});
+  if(albM)rows.unshift(...albLive().map(e=>{const m=BY[e.k],src=e.sc.length?e.sc:e.lotes;return{fecha:rx.start.slice(0,10),alb:rx.alb,who:rx.who,code:e.cn||e.ref||'',sap:m?m.sap:'',med:m?m.pa:(e.cima||e.desc),u:m?m.u:'',grupo:m?GROUPS[zone(m.u).g]:'',lote:[...new Set(src.map(x=>x.lote).filter(Boolean))].join(' / '),cad:(src.find(x=>x.cad)||{}).cad||'',qty:e.got,k:e.k,rx:rx.id,prov:rx.prov||'',ped,esp:e.qty,inc:albInc(e).join('; ')}}));
   const loc=ls.get('rxLocal',[]);ls.set('rxLocal',[...rows,...loc].slice(0,3000));
   let saved=false;
   if(hojaOK()&&rows.length){try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({accion:'entradas',clave:cfg.clave,filas:rows})});const j=await r.json();saved=!!j.ok}catch(e){}}
@@ -812,7 +835,232 @@ async function rxEnd(){
   if(stream)stopCam();rx=null;saveRx();renderEnt();
   const b=$('#v-ent');b.insertAdjacentHTML('afterbegin',`<div class="${saved||!rows.length?'ok':'note'}" style="margin-bottom:10px">${rows.length?(saved?'✓ Recepción guardada en la hoja «Entradas».':'Recepción guardada en el móvil. Se enviará a la hoja cuando haya conexión.'):'Recepción vacía: no se ha guardado nada.'}</div>`);
 }
-const PROVS=['Integra2','Maresa Logística','RDA','DHL','Nacex','Movianto'];
+/* ---------- albarán: foto → líneas → confirmar → cotejar ---------- */
+const AK={code:/^(COD|CODIGO|REF|REFER|REFERENCIA|CN|CNAC|ART|ARTIC|ARTICULO)$/,desc:/^(DESCRIPCION|DESCRIP|DENOMINACION|PRODUCTO|CONCEPTO|DESIGNACION)$/,qty:/^(CANT|CANTIDAD|CDAD|CTD|UNIDADES|UNIDAD|UDS|UNID|UD|ENVIADA|ENVIADAS|REMITIDAS|SERVIDAS|SERVIDO)$/,lote:/^(LOTE|LOT)$/,cad:/^(CADUCIDAD|CAD|CADUC|VTO|VENCIMIENTO|CADUCA)$/};
+const aw=t=>norm(t).replace(/[^A-Z0-9]/g,'');
+const aclean=t=>String(t).replace(/^[|\[\](){}'"“”‘’`´,;:.!¡_~—–-]+/,'').replace(/[|\[\](){}'"“”‘’`´,;:!¡_~—–]+$/,'').replace(/\.$/,'');
+const isDec=t=>/^\d{1,6}[.,]\d{1,3}$/.test(t)||/^[.,]\d{1,3}$/.test(t);
+const isInt=t=>/^\d{1,5}$/.test(t);
+function toCad(t){t=String(t).replace(/[^0-9\/\-.]/g,'');let m=t.match(/^(0?[1-9]|1[0-2])[\/\-]((?:20)?[1-6]\d)$/);
+  if(m){const y=+m[2]<100?2000+ +m[2]:+m[2],mo=+m[1];return `${y}-${String(mo).padStart(2,'0')}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`}
+  m=t.match(/^(\d{1,2})[\/\-.](0?[1-9]|1[0-2])[\/\-.]((?:20)?[1-6]\d)$/);
+  if(m){const y=+m[3]<100?2000+ +m[3]:+m[3];return `${y}-${String(+m[2]).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`}return ''}
+const cnCheck=s=>{const e='847000'+s.slice(0,6);let t=0;for(let i=0;i<12;i++)t+=+e[i]*(i%2?3:1);return (10-t%10)%10===+s[6]};
+const isCodeTok=t=>!toCad(t)&&!isDec(t)&&(/^\d{6,8}$/.test(t)||/^\d{13}$/.test(t)||(/^[A-Z0-9][A-Z0-9\-\/.]{2,14}$/.test(t)&&/\d/.test(t)&&/^[A-Z0-9]/.test(t)));
+function albHeaderFields(text){const T=String(text).replace(/[“”]/g,'"');const out={alb:'',ped:[]};
+  const ID='([A-Z0-9_\\-\\/]*\\d[A-Z0-9_\\-\\/]*)';
+  const a=T.match(new RegExp('albar[aá]n\\s*(?:n\\W{0,3}\\s*)?(?:[:#.]\\s*)?'+ID,'i'))||T.match(/n\s*[ºo°]\s*factura\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/ ]{2,11}\d)/i)||T.match(new RegExp('orden\\s+de\\s+salida\\s*[:.]?\\s*'+ID,'i'));
+  if(a)out.alb=a[1].replace(/\s+/g,' ').trim();
+  for(const m of T.matchAll(new RegExp('pedido\\s*(?:n\\W{0,3}\\s*)?(?:[:#.]\\s*)?'+ID,'gi'))){const v=m[1];if(/\d/.test(v)&&!out.ped.includes(v))out.ped.push(v)}
+  return out}
+/* rows: [{words:[{t,x0,x1}],y,h}] (x opcional) */
+function parseAlb(rows,W){
+  rows=rows.map(r=>({...r,words:r.words.map(w=>({...w,t:aclean(w.t)})).filter(w=>w.t&&!/^[|\\\/]+$/.test(w.t))})).filter(r=>r.words.length);
+  const hasX=rows.some(r=>r.words.some(w=>w.x1>0));W=W||Math.max(1,...rows.flatMap(r=>r.words.map(w=>w.x1||0)));
+  const kind=w=>{const n=aw(w.t);for(const k in AK)if(AK[k].test(n))return k;return ''};
+  let hi=-1,col={};
+  for(let i=0;i<rows.length&&hi<0;i++){const ks=new Set(rows[i].words.map(kind).filter(Boolean));if(ks.size>=2&&(ks.has('desc')||ks.has('qty')||ks.has('lote')))hi=i}
+  if(hi>=0&&hasX){const hw=[...rows[hi].words];const nx=rows[hi+1];
+    if(nx&&!isCodeTok(nx.words[0].t)&&nx.words.some(kind)&&(nx.y-rows[hi].y)<2.6*(rows[hi].h||20)){hw.push(...nx.words);rows[hi+1].hdr=1}
+    const qw=hw.filter(w=>kind(w)==='qty');
+    for(const w of hw){const k=kind(w);if(!k)continue;const xc=(w.x0+w.x1)/2;
+      if(k==='lote'&&qw.some(q=>q.x0<w.x1&&w.x0<q.x1))continue;
+      if(!(k in col)||(k==='qty'&&xc<col.qty)||(k!=='qty'&&k!=='lote'&&xc<col[k]))col[k]=xc}}
+  const tol=W*.06,near=(w,x)=>Math.abs((w.x0+w.x1)/2-x);
+  const items=[];let anul=false,started=false;const peds=[];
+  for(let i=hi+1;i<rows.length;i++){const r=rows[i];if(r.hdr)continue;const ws=r.words,txt=norm(ws.map(w=>w.t).join(' '));
+    if(/PEDIDO/.test(txt)&&!isCodeTok(ws[0].t)){const m=ws.map(w=>w.t).join(' ').match(/pedido\D{0,8}(\d[A-Z0-9\-\/]{2,})/i);if(m&&!peds.includes(m[1]))peds.push(m[1]);continue}
+    if(started&&/^(TOTAL|SUBTOTAL|BASE|SUMA|PESO TOTAL|FORMA DE PAGO|PUNTO VERDE|IMPORTE TOTAL|TOTAL UNIDADES)/.test(txt)){if(!anul)continue;else break}
+    if(/LAMENTAMOS|SE ANULAN|NO PODER SERVIR|PENDIENTE DE SERVIR|NO SERVID/.test(txt)){anul=true;continue}
+    let j=0;while(j<2&&ws.length>j+2&&ws[j].t.length<=3&&!isCodeTok(ws[j].t.toUpperCase())&&(isCodeTok(ws[j+1].t.toUpperCase())||(ws[j+2]&&isCodeTok(ws[j+2].t.toUpperCase()))))j++;
+    let c=ws[j]?ws[j].t.toUpperCase():'';
+    let isItem=isCodeTok(c)&&ws.length>=3;
+    if(isItem&&hasX&&('code' in col)&&('desc' in col)&&near(ws[j],col.code)>near(ws[j],col.desc))isItem=false;
+    if(!isItem&&hasX&&('code' in col)&&('desc' in col)&&ws.length>=3&&/^[A-Z]{3,10}$/.test(c)&&near(ws[j],col.code)<near(ws[j],col.desc)&&/^[A-Z]+$/.test(c))isItem=true;
+    const dates=ws.map((w,x)=>({x,c:toCad(w.t)})).filter(d=>d.c);
+    if(isItem&&!(hasX&&'code' in col)&&!(/^\d{7}$/.test(c)&&cnCheck(c))&&!ws.some(w=>isDec(w.t))&&!dates.length)isItem=false;
+    if(!isItem){const prev=items[items.length-1];if(!prev||anul)continue;
+      if(dates.length){const di=dates[0].x;const lt=ws.slice(di+1).find(w=>/[A-Z0-9]/i.test(w.t)&&!isDec(w.t)&&w.t.length>=2&&w.t.length<=20);const q=[...ws].reverse().find(w=>isInt(w.t));prev.lotes.push({lote:lt?lt.t:'',cad:dates[0].c,q:q?+q.t:0});continue}
+      if(ws.length<=4&&ws.every(w=>/[A-Z]/i.test(w.t))&&!/TOTAL|PAGINA|PAG/.test(txt)){prev.desc+=' '+ws.map(w=>w.t).join(' ')}continue}
+    started=true;
+    const rest=ws.slice(j+1);let qty=0,qi=-1,lote='',cad='',li=-1;
+    if(hasX&&('qty' in col)){let b=null;rest.forEach((w,x)=>{const t=w.t.replace(/[.,]0+$/,'');if(isInt(t)&&near(w,col.qty)<tol&&(!b||near(w,col.qty)<b.d))b={x,d:near(w,col.qty),v:+t}});if(b){qty=b.v;qi=b.x}}
+    if(qi<0&&!(hasX&&'qty' in col)){const d0=rest.findIndex(w=>toCad(w.t));if(d0>0&&isInt(rest[d0-1].t.replace(/\D+$/,''))&&+rest[d0-1].t.replace(/\D+$/,'')>0){qty=+rest[d0-1].t.replace(/\D+$/,'');qi=d0-1}}
+    if(qi<0&&rest[0]&&/^\d{1,4}([.,]0{1,3})?$/.test(rest[0].t)&&rest[1]&&/[A-Z]{3}/i.test(rest[1].t)){qty=parseInt(rest[0].t);qi=0}
+    let ds=qi===0?1:0,de=ds;const stopAt=qi>0?qi:1e9;
+    for(;de<rest.length;de++){const w=rest[de],t=w.t;if(de===qi||isDec(t)||toCad(t))break;
+      if(hasX&&('qty' in col)&&near(w,col.qty)<tol&&isInt(t))break;
+      if(de>=stopAt)break;
+      if(isInt(t)&&de>ds){const n=rest[de+1];if(!n||isDec(n.t)||toCad(n.t)||(hasX&&('qty' in col)&&near(n,col.qty)<tol))break}}
+    const desc=rest.slice(ds,de).map(w=>w.t).join(' ');
+    if(qi<0){for(let x=de;x<rest.length;x++){const t=rest[x].t;if(isInt(t)&&+t>0&&+t<5000){qty=+t;qi=x;break}if(toCad(t))break}}
+    const d=dates.find(d=>d.x>j);if(d){cad=d.c;li=d.x}
+    if(hasX&&('lote' in col)){let b=null;rest.forEach((w,x)=>{if(x===qi||toCad(w.t)||isDec(w.t)||w.t.length<2)return;const dd=near(w,col.lote);if(dd<tol&&(!b||dd<b.d))b={d:dd,t:w.t}});if(b)lote=b.t}
+    else if(li>=0){const w=ws.slice(li+1).find(w=>!isDec(w.t)&&w.t.length>=2&&w.t.length<=20&&/[A-Z0-9]/i.test(w.t));if(w)lote=w.t}
+    if(anul)continue;
+    if(!desc&&!qty)continue;
+    items.push({id:'a'+i+'_'+Math.random().toString(36).slice(2,6),code:c,desc:desc.trim(),qty:qty||1,qtyOk:!!qty,lotes:lote||cad?[{lote,cad,q:qty}]:[],k:'',src:'',conf:false,got:0,sc:[]})}
+  return {items,peds}}
+function nameSim(a,b){const ta=toks(a).filter(t=>t.length>=4&&!/\d/.test(t)&&!STOP.has(t)),tb=toks(b).filter(t=>t.length>=4&&!/\d/.test(t));if(!ta.length)return 0;
+  return ta.filter(t=>tb.some(u=>u.startsWith(t.slice(0,4))||t.startsWith(u.slice(0,4))||lev(t,u,2)<=2)).length/ta.length}
+function descDoses(t){const o=new Set();for(const w of norm(t).replace(/(\d) (MG|G|MCG|ML|UI)\b/g,'$1$2').split(' ')){const m=w.match(/^(\d+(?:\.\d+)?)(MG|G|MCG|UI)?$/);if(!m)continue;let n=+m[1];if(m[2]==='G'||(!m[2]&&n<=2&&/G$/.test(w)))n*=1000;if(n>0)o.add(String(n))}return o}
+function byName(desc,extra){const want=descDoses(desc);const mt=matchText((extra?extra+' ':'')+desc).concat(matchText(desc)).map(x=>x.m);const seen=new Set(),c=mt.filter(m=>!seen.has(m.k)&&seen.add(m.k));
+  if(!want.size)return{k:c[0]?c[0].k:'',alts:c.slice(1,5).map(m=>m.k),dose:false};
+  const has=m=>{const ns=new Set(norm(m.pa+' '+(m.den||'')).replace(/(\d) (MG|G|MCG|ML|UI)\b/g,'$1$2').split(' ').map(w=>{const x=w.match(/^(\d+(?:\.\d+)?)(MG|G|MCG|UI)?/);return x?String(x[2]==='G'?+x[1]*1000:+x[1]):''}).filter(Boolean));return[...want].some(n=>ns.has(n))};
+  const ok=c.filter(has);return ok[0]?{k:ok[0].k,alts:ok.slice(1,5).map(m=>m.k),dose:true}:{k:'',alts:c.slice(0,5).map(m=>m.k),dose:false}}
+async function albResolve(e){
+  const d=e.code.replace(/\D/g,''),isNum=/^\d+$/.test(e.code);
+  const viaCN=async(cn,src)=>{e.cn=cn;if(links.has(cn)&&BY[links.get(cn).k]){e.k=links.get(cn).k;e.src='Este CN ya está asociado';e.sure=1;return true}
+    const r=await cima(cn);if(!r.nombre)return false;e.cima=r.nombre;const eq=equivalents(r);
+    if(eq.length&&eq.every(x=>x.u===eq[0].u)){e.k=eq[0].k;e.src=src||'Mismo principio activo y dosis (según CIMA)'}else{const bn=byName(e.desc,r.nombre);e.alts=[...new Set([...eq.map(m=>m.k),...bn.alts])].slice(0,6);if(bn.k){e.k=bn.k;e.src='Mismo nombre y dosis (según CIMA)'}}return true};
+  try{
+    if(isNum&&d.length===7){if(cnCheck(d)){if(await viaCN(d.slice(0,6)))return}
+      else{for(let p=0;p<7;p++)for(let v=0;v<10;v++){const c=d.slice(0,p)+v+d.slice(p+1);if(c===d||!cnCheck(c))continue;const c6=c.slice(0,6);
+          if(links.has(c6)&&BY[links.get(c6).k]&&nameSim(e.desc,BY[links.get(c6).k].pa+' '+(BY[links.get(c6).k].den||''))>=.3){e.fixed=d;await viaCN(c6);return}}
+        for(let p=0;p<7;p++){let c='';for(let v=0;v<10;v++){const t=d.slice(0,p)+v+d.slice(p+1);if(t!==d&&cnCheck(t))c=t}if(!c)continue;const r=await cima(c.slice(0,6));
+          if(r.nombre&&nameSim(e.desc,r.nombre)>=.34){e.fixed=d;await viaCN(c.slice(0,6),'Código corregido (se leyó '+d+')');return}}}}
+    if(isNum&&d.length===13&&d.startsWith('847000')){if(await viaCN(d.slice(6,12)))return}
+    if(isNum&&d.length===6){if(links.has(d)&&BY[links.get(d).k]){await viaCN(d);return}
+      if(!links.has('R'+d)){const r=await cima(d);if(r.nombre&&nameSim(e.desc,r.nombre)>=.34){await viaCN(d);return}}}
+    e.ref=e.code;const rk='R'+e.code;
+    if(links.has(rk)&&BY[links.get(rk).k]){e.k=links.get(rk).k;e.src='Visto antes con este código de artículo';e.sure=1;return}
+    const bn=byName(e.desc);e.alts=bn.alts;if(bn.k){e.k=bn.k;e.src=bn.dose?'Mismo nombre y dosis':'Parecido por el nombre: compruébalo'}
+    else{const r=await cimaFromText(e.desc);if(r){e.cima=r.nombre;const eq=r.pa.length&&r.pa[0].c?equivalents(r):[];if(eq[0]){e.k=eq[0].k;e.src='Parecido según CIMA'}}}
+  }catch(err){}
+}
+let albProg=null,albPend=null,albMsg='',albChange='',albResolving=0;
+async function ensureOcr(){if(ocr)return ocr;await libs();if(!window.Tesseract)throw new Error('libs');const base=new URL('v',location.href).href;
+  ocr=await Tesseract.createWorker('spa',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(albProg)albProg(m)}});
+  await ocr.setParameters({tessedit_pageseg_mode:'11'});return ocr}
+async function albPrep(file){
+  let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(file)})}
+  const W0=bmp.width,H0=bmp.height,L=Math.max(W0,H0),s=L>2800?2800/L:L<1800?Math.min(2,1800/L):1;
+  const c=document.createElement('canvas');c.width=Math.round(W0*s);c.height=Math.round(H0*s);const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+  const id=x.getImageData(0,0,c.width,c.height),p=id.data,n=c.width*c.height,g=new Uint8Array(n),hist=new Uint32Array(256);
+  for(let i=0,j=0;i<n;i++,j+=4){const v=(p[j]*299+p[j+1]*587+p[j+2]*114)/1000|0;g[i]=v;hist[v]++}
+  let lo=0,hi=255,acc=0;for(;lo<254&&(acc+=hist[lo])<n*.01;lo++);acc=0;for(;hi>lo+1&&(acc+=hist[hi])<n*.01;hi--);const k=255/Math.max(1,hi-lo);
+  for(let i=0,j=0;i<n;i++,j+=4){const v=Math.max(0,Math.min(255,(g[i]-lo)*k))|0;g[i]=v;p[j]=p[j+1]=p[j+2]=v}
+  x.putImageData(id,0,0);
+  const w=c.width,st=Math.max(1,Math.round(w/1200));let sum=0,sq=0,cnt=0;
+  for(let y=Math.round(c.height*.15);y<c.height*.85-st;y+=st)for(let xx=Math.round(w*.08)+st;xx<w*.92-st;xx+=st){const i=y*w+xx,l=4*g[i]-g[i-st]-g[i+st]-g[i-st*w]-g[i+st*w];sum+=l;sq+=l*l;cnt++}
+  return{cv:c,sharp:cnt?sq/cnt-(sum/cnt)**2:0}}
+async function albRead(cv){const w=await ensureOcr();await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+  try{const {data}=await w.recognize(cv,{},{blocks:true,text:true});const rows=[];
+    for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])rows.push({y:l.bbox.y0,h:l.bbox.y1-l.bbox.y0,words:(l.words||[]).map(w=>({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1}))});
+    rows.sort((a,b)=>a.y-b.y);return{rows,W:cv.width,text:data.text||rows.map(r=>r.words.map(w=>w.t).join(' ')).join('\n')}}
+  finally{try{await w.setParameters({tessedit_pageseg_mode:'11'})}catch(e){}}}
+const ALB_SHARP=80;
+async function albFile(file){if(!file||!rx)return;albMsg='';rx.stage='reading';albSetProg('Preparando la foto…');renderEnt();
+  try{const r=await albPrep(file);if(r.sharp<ALB_SHARP){albPend=r.cv;rx.stage='alb';albMsg='blur';renderEnt();return}await albPage(r.cv)}
+  catch(e){rx.stage='alb';albMsg='No se ha podido abrir la foto. Prueba otra vez.';renderEnt()}}
+function albSetProg(t){const e=$('#albprog');if(e)e.textContent=t;albProgTxt=t}let albProgTxt='';
+async function albPage(cv){rx.stage='reading';albSetProg('Leyendo el albarán…');renderEnt();
+  albProg=m=>{if(m.status==='recognizing text')albSetProg('Leyendo el albarán… '+Math.round(m.progress*100)+' %');else if(/load|init/.test(m.status||''))albSetProg('Preparando el lector (solo la primera vez)…')};
+  let items=[],peds=[],h={alb:'',ped:[]};
+  try{const o=await albRead(cv);h=albHeaderFields(o.text);({items,peds}=parseAlb(o.rows,o.W))}catch(e){}
+  albProg=null;
+  if(items.length<2&&hojaOK()){albSetProg('Probando con el lector de Google…');try{const t=await googleOCR(cv);if(t){const p2=parseAlb(t.split('\n').map(l=>({words:l.trim().split(/\s+/).map(t=>({t,x0:0,x1:0}))})),0);if(p2.items.length>items.length){items=p2.items;peds=p2.peds;h=albHeaderFields(t)}}}catch(e){}}
+  if(!rx)return;rx.pages=(rx.pages||0)+1;if(h.alb&&!rx.alb)rx.alb=h.alb;rx.peds=[...new Set([...(rx.peds||[]),...h.ped,...peds])];
+  rx.exp.push(...items);rx.stage='alb';
+  albMsg=items.length?`✓ Hoja ${rx.pages}: ${items.length} línea${items.length===1?'':'s'} leída${items.length===1?'':'s'}.`:'No he encontrado líneas de medicamentos en esta foto. Repítela más cerca, de frente y con buena luz.';
+  saveRx();renderEnt();albResolving+=items.length;
+  for(const e of items){await albResolve(e);albResolving--;saveRx();const pr=$('#albres2');if(pr)pr.textContent=albResolving?`Buscando en el sistema… faltan ${albResolving}`:'✓ Listo'}
+  if(rx&&rx.stage==='alb')renderEnt()}
+const albLive=()=>rx&&rx.exp?rx.exp.filter(e=>!e.del):[];
+function loteEq(a,b){const f=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9£€]/g,'').replace(/[£€]/g,'E').replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/Z/g,'2').replace(/B/g,'8');const x=f(a),y=f(b);return !!x&&!!y&&(x===y||(x.length>3&&lev(x,y,1)<=1))}
+function albInc(e){const o=new Set();if(e.del)return[];if(!e.k)o.add('No está en la guía');
+  if(e.got<e.qty)o.add(`Faltan ${e.qty-e.got}`);else if(e.got>e.qty)o.add(`Sobran ${e.got-e.qty}`);
+  const al=e.lotes.map(l=>l.lote).filter(Boolean),ac=e.lotes.map(l=>l.cad).filter(Boolean);
+  for(const s of e.sc){if(s.lote&&al.length&&!al.some(a=>loteEq(a,s.lote)))o.add(`Lote ${s.lote} no figura en el albarán (${al.join(', ')})`);
+    else if(s.cad&&ac.length&&!ac.some(c=>c.slice(0,7)===s.cad.slice(0,7)))o.add(`Caducidad ${fmtCad(s.cad)} distinta a la del albarán (${ac.map(fmtCad).join(', ')})`);
+    const m=monthsLeft(s.cad);if(m!==null&&m<0)o.add('Caducado');else if(m!==null&&m<3)o.add('Caduca en menos de 3 meses')}
+  return[...o]}
+function albMedHTML(k){const m=BY[k];return m?`<div style="font-weight:700;font-size:18px">${esc(m.pa)}</div>${m.den?`<div class="mut">${esc(m.den)}</div>`:''}<div style="margin-top:6px">${chip(m)}</div>`:''}
+function albConfirm(e){e.conf=true;if(e.k){if(e.cn&&(!links.has(e.cn)||links.get(e.cn).k!==e.k))link(e.cn,e.k);else if(!e.cn&&e.ref&&(!links.has('R'+e.ref)||links.get('R'+e.ref).k!==e.k))link('R'+e.ref,e.k)}}
+function albNextConf(){const L=albLive();const i=L.findIndex(e=>!e.conf);if(i<0){rx.stage='check';rx.ci=0}else rx.ci=i;albChange='';saveRx();renderEnt();scrollTo(0,0)}
+function renderAlb(v){
+  const L=albLive(),st=rx.stage;
+  if(st!=='check'){if(stream)stopCam();if($('#camwrap').parentElement.id==='entslot')$('#scanslot').appendChild($('#camwrap'));mode='scan'}
+  const head=`<p class="mut" style="margin:0 0 8px">${rx.prov?'<b>'+esc(rx.prov)+'</b> · ':''}${new Date(rx.start).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}${rx.who?' · '+esc(rx.who):''}</p>`;
+  if(st==='reading'){v.innerHTML=`<h2 style="margin-top:4px">Leyendo el albarán</h2>${head}<div class="tile" style="text-align:center;padding:28px 16px"><div class="spin"></div><p id="albprog" style="font-size:18px;margin:14px 0 0">${esc(albProgTxt||'Leyendo…')}</p><p class="mut" style="margin:8px 0 0">Puede tardar unos 20 segundos. No cierres la app.</p></div>`;return}
+  if(st==='alb'){
+    const blur=albMsg==='blur';
+    v.innerHTML=`<h2 style="margin-top:4px">Paso 1 de 3 · Foto del albarán</h2>${head}
+    ${blur?`<div class="note" style="font-size:16px">La foto parece <b>movida o desenfocada</b>. Si la repites, la lectura será mucho mejor.<div class="row mt"><button class="pri" data-act="albfoto" style="flex:1;min-height:52px">Repetir la foto</button><button data-act="albuse" style="flex:1;min-height:52px">Usar esta</button></div></div>`:albMsg?`<div class="${albMsg[0]==='✓'?'ok':'note'}" style="font-size:16px">${esc(albMsg)}</div>`:''}
+    ${L.length?`<div class="tile" style="margin:10px 0;font-size:16px"><small>LEÍDO HASTA AHORA</small><div style="font-size:22px;font-weight:700;margin:4px 0">${L.length} línea${L.length===1?'':'s'} · ${L.reduce((a,e)=>a+e.qty,0)} unidades</div><div class="mut" id="albres2">${albResolving?'Buscando en el sistema… faltan '+albResolving:'✓ Buscado en el sistema'}</div></div>
+      <button class="pri bigb" data-act="albgo">Comprobar las líneas →</button>
+      <button data-act="albfoto" style="width:100%;min-height:52px;margin-top:10px">📷 Añadir otra hoja del albarán</button>`
+    :`<p style="font-size:17px;line-height:1.5;margin:6px 0 12px">Haz una foto al albarán <b>de frente</b>, con <b>buena luz</b> y que la hoja ocupe toda la pantalla. La app leerá los medicamentos, las cantidades, los lotes y las caducidades.</p>
+      <button class="pri bigb" data-act="albfoto">📷 Hacer foto del albarán</button>`}
+    <div class="row mt" style="flex-wrap:nowrap"><div style="flex:1"><label class="mut" for="rxalb">Nº de albarán</label><input id="rxalb" type="search" value="${esc(rx.alb||'')}" placeholder="—"></div><div style="flex:1"><label class="mut" for="rxped">Nº de pedido</label><input id="rxped" type="search" value="${esc((rx.peds||[]).join(', '))}" placeholder="—"></div></div>
+    <div class="row mt"><button data-act="rxnoalb" style="flex:1;min-height:48px">No tengo albarán: contar cajas</button><button data-act="rxcancel" style="min-height:48px">Descartar</button></div>`;
+    $('#rxalb').addEventListener('input',e=>{rx.alb=e.target.value.trim();saveRx()});$('#rxped').addEventListener('change',e=>{rx.peds=e.target.value.split(/[,;]+/).map(x=>x.trim()).filter(Boolean);saveRx()});return}
+  if(st==='conf'){
+    let i=Math.min(rx.ci||0,L.length-1);const e=L[i];if(!e){rx.stage='check';return renderEnt()}
+    const done=L.filter(x=>x.conf).length,sure=L.filter(x=>!x.conf&&x.sure&&x.k);
+    const lt=e.lotes[0]||{lote:'',cad:''};
+    v.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:4px 0">Paso 2 de 3 · Comprobar</h2><span class="mut">${i+1} de ${L.length}</span></div>
+    <div class="bar"><i style="width:${Math.round(done/L.length*100)}%"></i></div>
+    ${sure.length>1?`<button data-act="albbulk" style="width:100%;min-height:48px;margin:10px 0 0">✓ Confirmar de golpe las ${sure.length} que ya están asociadas</button>`:''}
+    <div class="tile" style="margin-top:12px"><small>EN EL ALBARÁN</small>
+      <div style="font-weight:700;font-size:18px;margin:4px 0">${esc(e.desc||'(sin descripción)')}</div>
+      <div class="mut">${e.cn?'CN '+esc(e.cn):e.ref?'Código '+esc(e.ref):''}${e.fixed?' <span class="cb" style="background:#FFF4C2;color:#4A3300">se leyó '+esc(e.fixed)+'</span>':''}</div>
+      <div class="row" style="margin-top:10px;flex-wrap:nowrap;gap:8px"><label style="flex:0 0 74px" class="mut">Cantidad<input class="albin" data-f="qty" data-id="${e.id}" type="number" inputmode="numeric" min="0" value="${e.qty}" style="font-size:20px;font-weight:700"></label>
+      <label style="flex:1" class="mut">Lote<input class="albin" data-f="lote" data-id="${e.id}" value="${esc(lt.lote)}" placeholder="—"></label>
+      <label style="flex:1" class="mut">Caducidad<input class="albin" data-f="cad" data-id="${e.id}" type="month" value="${esc((lt.cad||'').slice(0,7))}"></label></div></div>
+    <div class="tile" style="margin-top:10px;border:2px solid ${e.k?'var(--pri)':'#E0A800'}"><small>EN EL SISTEMA</small>
+      ${e.k?albMedHTML(e.k)+`<div class="mut" style="margin-top:6px;font-size:13px">${/compru/.test(e.src||'')?'<b style="color:#A35F00">⚠ '+esc(e.src)+'</b>':esc(e.src||'')}${e.cima&&e.src&&!/asociado/.test(e.src)?' · CIMA: '+esc(e.cima):''}</div>`:`<div style="font-size:17px;margin:6px 0">${e.cima?'CIMA: <b>'+esc(e.cima)+'</b><br>':''}No lo encuentro en la guía.</div>`}</div>
+    ${albChange===e.id?`<div class="tile" style="margin-top:10px"><small>BUSCAR EL MEDICAMENTO CORRECTO</small><input id="albq" type="search" placeholder="Nombre, principio activo o CN" style="margin-top:6px" autocomplete="off"><div id="albr" class="mt"></div>
+        <div class="row mt"><button data-act="albnok" style="flex:1">No está en la guía</button><button data-act="albdel" style="flex:1;color:#C62828">Quitar esta línea</button></div></div>`
+      :`<p style="font-size:19px;font-weight:700;text-align:center;margin:16px 0 8px">${e.k?'¿Es este medicamento?':'¿Qué medicamento es?'}</p>
+      <div class="row" style="flex-wrap:nowrap">${e.k?`<button class="pri" data-act="albyes" style="flex:1;min-height:64px;font-size:20px">✓ Sí</button>`:''}<button data-act="albno" style="flex:1;min-height:64px;font-size:19px">${e.k?'✗ No, cambiar':'Buscarlo'}</button></div>`}
+    <div class="row mt"><button data-act="albprev" ${i?'':'disabled'} style="flex:1">← Anterior</button><button data-act="albskip" style="flex:1">Saltar →</button></div>`;
+    document.querySelectorAll('.albin').forEach(x=>x.addEventListener('change',albEdit));
+    const q=$('#albq');if(q){q.addEventListener('input',()=>albSearch(q.value));q.value=e.desc.split(' ').slice(0,2).join(' ');albSearch(q.value)}return}
+  if(st==='check'){
+    v.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:4px 0">Paso 3 de 3 · Las cajas</h2><span class="mut" id="albcnt"></span></div>
+    <p class="mut" style="margin:0 0 8px">Escanea <b>una caja de cada</b> medicamento para comprobar lote y caducidad. Si han llegado todas, pulsa «Están todas».</p>
+    <div id="entslot"></div><div id="rxtoast" class="banner" hidden style="color:#fff;margin-top:8px;font-weight:600"></div>
+    <div id="alblist" class="mt"></div>
+    <div class="row mt"><button class="pri" data-act="albsum" style="flex:1;min-height:56px;font-size:18px">Terminar y ver resumen</button></div>
+    <div class="row mt"><button data-act="albback" style="flex:1">← Volver a las líneas</button><button data-act="rxcancel">Descartar</button></div>`;
+    $('#entslot').appendChild($('#camwrap'));$('#offmsg').textContent='Apunta al código cuadrado de cada caja';mode='rx';albList();return}
+  if(st==='sum'){const inc=L.map(e=>({e,i:albInc(e)})).filter(x=>x.i.length),ex=rx.lines.filter(l=>l.qty>0),ok=L.length-inc.length;
+    v.innerHTML=`<h2 style="margin-top:4px">Resumen de la recepción</h2>${head}
+    <div class="${inc.length||ex.length?'note':'ok'}" style="font-size:17px">${inc.length||ex.length?`<b>${inc.length+ex.length} incidencia${inc.length+ex.length===1?'':'s'}</b> · ${ok} línea${ok===1?'':'s'} correcta${ok===1?'':'s'}`:'✓ Todo coincide con el albarán'}</div>
+    ${inc.map(({e,i})=>`<div class="rxl"><b>${esc(BY[e.k]?BY[e.k].pa:e.desc)}</b><div class="mut">Albarán: ${e.qty} · Recibido: ${e.got}</div><ul style="margin:6px 0 0;padding-left:20px">${i.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}
+    ${ex.map(l=>`<div class="rxl" style="border-color:#C62828"><b>${esc(l.name)}</b><div class="mut">${l.qty} caja${l.qty===1?'':'s'} · <b style="color:#C62828">No está en el albarán</b></div></div>`).join('')}
+    <div class="row mt"><button class="pri" data-act="rxend" style="flex:1;min-height:56px;font-size:18px">Guardar recepción</button></div>
+    <div class="row mt"><button data-act="albcheck" style="flex:1">← Volver a las cajas</button></div>`;return}
+}
+function albEdit(ev){const t=ev.target,e=albLive().find(x=>x.id===t.dataset.id);if(!e)return;const f=t.dataset.f;
+  if(f==='qty'){e.qty=Math.max(0,parseInt(t.value)||0)}else{if(!e.lotes.length)e.lotes.push({lote:'',cad:'',q:e.qty});if(f==='lote')e.lotes[0].lote=t.value.trim();else e.lotes[0].cad=t.value?toCad(t.value.slice(5,7)+'/'+t.value.slice(0,4)):''}saveRx()}
+let albST;function albSearch(q){clearTimeout(albST);albST=setTimeout(async()=>{const box=$('#albr');if(!box)return;q=q.trim();if(!q){box.innerHTML='';return}
+  let res=search(q).slice(0,8).map(m=>m.k),note='';const d=q.replace(/\D/g,'');
+  if(/^\d{6,7}$/.test(q)){const cn=d.slice(0,6);if(links.has(cn)&&BY[links.get(cn).k])res=[links.get(cn).k,...res];else{box.innerHTML='<div class="mut">Buscando el CN en CIMA…</div>';const r=await cima(cn);if(r.nombre){note='CIMA: '+r.nombre;const eq=equivalents(r).map(m=>m.k),mt=matchText(r.nombre).map(x=>x.m.k);res=[...new Set([...eq,...mt,...res])].slice(0,8)}else note='Ese CN no está en CIMA'}}
+  else if(!res.length){res=matchText(q).map(x=>x.m.k)}
+  box.innerHTML=(note?`<div class="mut" style="margin-bottom:6px">${esc(note)}</div>`:'')+(res.length?`<ul class="list">${res.map(k=>{const m=BY[k];return m?`<li><button data-act="albpick" data-k="${esc(k)}" style="width:100%;text-align:left;background:none;border:0;padding:12px 14px;min-height:56px"><b>${esc(m.pa)}</b>${m.den?' <span class="mut">'+esc(m.den)+'</span>':''}<br>${chip(m)}</button></li>`:''}).join('')}</ul>`:'<div class="empty">Sin resultados. Prueba con el principio activo.</div>')},250)}
+function albList(){const box=$('#alblist');if(!box||!rx)return;const L=albLive();
+  const tot=L.reduce((a,e)=>a+e.qty,0),got=L.reduce((a,e)=>a+Math.min(e.got,e.qty),0);const c=$('#albcnt');if(c)c.textContent=`${got} de ${tot} unidades`;
+  box.innerHTML=L.map(e=>{const m=BY[e.k],inc=albInc(e).filter(t=>!/^Faltan/.test(t)),full=e.got>=e.qty,col=e.got>e.qty||inc.length?'#C62828':full?'var(--pri)':e.got?'#E0A800':'var(--line)';
+    return `<div class="rxl" style="border-left:6px solid ${col}"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="flex:1"><div style="font-weight:700">${esc(m?m.pa:e.desc)}</div>
+      <div class="mut">${m?chip(m)+' ':''}${e.lotes.filter(l=>l.lote).length?'Lote albarán: '+esc(e.lotes.map(l=>l.lote).filter(Boolean).join(', ')):''}</div>
+      ${e.sc.length?`<div class="mut" style="font-size:13px">Escaneado: ${e.sc.map(s=>esc(s.lote||'—')+(s.cad?' · '+fmtCad(s.cad):'')).join(' / ')}</div>`:''}
+      ${inc.length?`<div style="color:#C62828;font-size:13px;font-weight:600">⚠ ${esc(inc.join(' · '))}</div>`:''}</div>
+      <div style="text-align:right;min-width:86px"><div style="font-size:20px;font-weight:700">${e.got}<span class="mut" style="font-size:15px"> / ${e.qty}</span></div></div></div>
+      <div class="row" style="margin-top:8px;flex-wrap:nowrap">${full?'<span style="flex:1;color:var(--pri);font-weight:700;align-self:center">✓ Completo</span>':`<button class="pri" data-act="albfull" data-id="${e.id}" style="flex:1;min-height:48px">Están todas (${e.qty})</button>`}
+      <div class="qty"><button data-act="albdec" data-id="${e.id}" aria-label="Menos">−</button><span>${e.got}</span><button data-act="albinc" data-id="${e.id}" aria-label="Más">+</button></div></div></div>`}).join('')
+  +(rx.lines.filter(l=>l.qty>0).length?`<h2 style="margin-top:16px;color:#C62828">No están en el albarán</h2>`+rx.lines.filter(l=>l.qty>0).map(l=>`<div class="rxl" style="border-left:6px solid #C62828"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="flex:1"><b>${esc(l.name)}</b><div class="mut">${l.lote?'Lote '+esc(l.lote):''}${l.cad?' · '+fmtCad(l.cad):''}</div></div><div class="qty"><button data-act="rxdec" data-id="${esc(l.id)}" aria-label="Menos">−</button><span>${l.qty}</span><button data-act="rxinc" data-id="${esc(l.id)}" aria-label="Más">+</button></div></div></div>`).join(''):'')}
+async function albScan(key,g){const L=albLive();const kk=key&&links.has(key)?links.get(key).k:'';
+  let e=L.find(x=>(x.cn&&x.cn===key)||(kk&&x.k===kk&&x.k));
+  if(!e&&key&&isCN(key)){try{const r=await cima(key);if(r.nombre){const eq=new Set(equivalents(r).map(m=>m.k));e=L.find(x=>x.k&&eq.has(x.k))||L.filter(x=>!x.cn).map(x=>({x,s:nameSim(x.desc,r.nombre)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).map(o=>o.x)[0];if(e&&e.k&&!links.has(key))link(key,e.k)}}catch(err){}}
+  if(!e)return false;
+  e.got++;const s=e.sc.find(s=>s.lote===(g.lote||'')&&s.cad===(g.cad||''));if(!s&&(g.lote||g.cad))e.sc.push({lote:g.lote||'',cad:g.cad||''});
+  const inc=albInc(e).filter(t=>!/^Faltan|^Sobran/.test(t));saveRx();vib();
+  toast(`${BY[e.k]?BY[e.k].pa:e.desc}: ${e.got} de ${e.qty}`+(inc.length?' · ⚠ '+inc[0]:(g.lote&&e.lotes.some(l=>l.lote)?' · lote ✓':'')),!!inc.length||e.got>e.qty);albList();return true}
+
+const PROVS=['Integra2','Maresa Logística','RDA','DHL','Nacex','Movianto','Tipsa','Guillén'];
 const TRUCK='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>';
 let llegadas=ls.get('llegadas',[]),repRows=[],entRepLoaded=false,entStep=null,entFlash='',entOpen=new Set(),arrT={};
 const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -864,6 +1112,7 @@ function horariosHTML(){const all=allArr(),provs=[...new Set(all.map(r=>r.prov))
   if(!provs.length)return'<div class="empty">Cuando apuntéis unas cuantas llegadas, aquí verás a qué hora suele llegar cada empresa.</div>';
   return `<ul class="list">${provs.map(p=>{const n=all.filter(r=>r.prov===p).length;const days=[1,2,3,4,5,6,0].map(dw=>{const st=stats(p,dw);return st&&st.byDay?`${DIAS[dw].slice(0,3)} ${fromMin(st.from)}–${fromMin(st.to)}`:''}).filter(Boolean);const g=stats(p,-1);
     return `<li style="padding:10px 14px"><b>${esc(p)}</b> <span class="mut">· ${n} llegada${n===1?'':'s'} apuntada${n===1?'':'s'}</span><br><span class="mut">${g?'En general: '+fromMin(g.from)+'–'+fromMin(g.to):'Faltan datos (mínimo 3 llegadas)'}${days.length?'<br>'+days.join(' · '):''}</span></li>`}).join('')}</ul>`}
+$('#albpic').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)albFile(f)});
 window.addEventListener('online',arrSend);setTimeout(arrSend,5000);
 async function rxFlushPend(){const pend=ls.get('rxPend',[]);if(!pend.length||!hojaOK())return;const left=[];for(const rows of pend){try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({accion:'entradas',clave:cfg.clave,filas:rows})});const j=await r.json();if(!j.ok)left.push(rows)}catch(e){left.push(rows)}}ls.set('rxPend',left)}
 window.addEventListener('online',rxFlushPend);setTimeout(rxFlushPend,4000);
