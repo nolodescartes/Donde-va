@@ -69,6 +69,7 @@ nav svg{width:24px;height:24px}
 .rname{font-family:var(--disp);font-weight:800;font-size:22px;line-height:1.15}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{background:var(--soft);border-radius:14px;padding:10px 14px}.tile small{display:block;font-size:12px;color:var(--mut);font-weight:600}.tile b{font-family:var(--disp);font-weight:800;font-size:24px;overflow-wrap:anywhere}
+.tile .list b,.tile .rxl b{font-family:inherit;font-size:16px;font-weight:700;line-height:1.3}.tile .list .mut{font-size:14px}.tile .list button{display:block!important;text-align:left;overflow-wrap:break-word;word-break:normal;line-height:1.35}.tile .list button b{display:block}.tile .list button .mut{display:block;margin:2px 0 6px}.tile .list button br{display:none}
 .rbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}.rbtns .pri{flex:1;min-height:58px;font-size:18px;border-radius:18px}.rbtns button:not(.pri){min-height:58px;border-radius:18px;color:var(--brand);font-weight:600}
 .banner{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.4}
 .banner svg{flex:none}
@@ -413,6 +414,8 @@ document.addEventListener('click',e=>{
   else if(a==='albuse'){if(albPend){const c=albPend;albPend=null;albMsg='';albPage(c)}}
   else if(a==='albgo'){const L=albLive();if(!L.length)return;rx.stage='conf';const i=L.findIndex(e=>!e.conf);rx.ci=i<0?0:i;albChange='';saveRx();renderEnt();scrollTo(0,0)}
   else if(a==='rxpause')rxPause();
+  else if(a==='entpage'){entPage=b.dataset.p;entFlash='';renderEnt();scrollTo(0,0)}
+  else if(a==='entback'){entPage=null;segAdd=null;entFlash='';renderEnt();scrollTo(0,0)}
   else if(a==='segnew'){segAdd={};segCN='';segCima='';entOpen.add('seg');renderEnt();setTimeout(()=>{const q=$('#segq');if(q){q.addEventListener('input',()=>segSearch(q.value));q.focus()}},0)}
   else if(a==='segpick'){segAdd={k:b.dataset.k,cn:''};renderEnt()}
   else if(a==='segpickc'){segAdd={k:'',cn:segCN,cima:segCima};renderEnt()}
@@ -805,6 +808,13 @@ function renderEnt(){
     $('#rxalb').addEventListener('input',e=>{rx.alb=e.target.value.trim();saveRx()});$('#entslot').appendChild($('#camwrap'));$('#offmsg').textContent='Apunta al código cuadrado de cada caja';mode='rx';renderRxLines();
   }else{
     if(mode==='rx'){mode='scan';$('#scanslot').appendChild($('#camwrap'))}
+    if(entPage){const t=entPage==='seg'?'👁 Avisar cuando llegue':'🔎 Consultar';
+      v.innerHTML=`<button data-act="entback" style="min-height:44px;margin:2px 0 8px">← Volver a Entradas</button><h2 style="margin-top:4px">${t}</h2>${entFlash}${entPage==='seg'?segHTML():consHTML()}`;
+      if($('#lotq'))$('#lotq').addEventListener('input',e=>lotSearch(e.target.value));
+      if($('#cadlist')||$('#lotq'))loadEntRows();
+      if(entPage==='seg'&&!segLoaded)loadSeg();
+      {const q=$('#segq');if(q){q.addEventListener('input',()=>segSearch(q.value));if(!q.value)q.focus()}}
+      return}
     if(entStep&&entStep.startsWith('edit:')){
       const L=allArr().find(x=>x.id===entStep.slice(5));if(!L){entStep=null;return renderEnt()}
       const all=provList();if(!all.includes(L.prov))all.push(L.prov);if(entEditFor!==L.id){entEditFor=L.id;entEditP=L.prov}
@@ -832,15 +842,8 @@ function renderEnt(){
     ${pend.map(l=>{const done=revd.has(l.id);return `<div class="arrc${done?' done':''}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:center"><div><b>${esc(l.prov)}</b> · ${esc(l.hora)}<br><span class="mut">${done?'✓ Revisado':'Sin revisar'}</span></div><button data-act="arred" data-id="${esc(l.id)}" style="min-height:44px">Corregir</button></div>${done?'':rxPaused.some(x=>x.arr===l.id)?`<button class="pri" data-act="rxstart" data-arr="${esc(l.id)}">▶ Continuar la revisión</button>`:`<button class="pri" data-act="rxstart" data-arr="${esc(l.id)}">Revisar lo que ha llegado</button>`}</div>`}).join('')}
     <label class="mut" for="rxwho" style="display:block;margin-top:14px">Tu nombre</label><input id="rxwho" type="search" value="${esc(ls.get('rxWho',''))}" placeholder="Nombre o iniciales">
     <button data-act="rxstart" style="width:100%;min-height:48px;margin-top:10px">Revisar una entrada sin reparto apuntado</button>
-    ${/Apuntado:/.test(entFlash)?'':`<button class="consbtn" data-act="entsec" data-s="seg" aria-expanded="${entOpen.has('seg')}"><span>👁 Avisar cuando llegue${segPend().length?` <span class="cb" style="background:#E0A800;color:#1B1400">${segPend().length}</span>`:''}<br><small class="mut">Medicamentos en seguimiento</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>${entOpen.has('seg')?segHTML():''}`}
-    ${/Apuntado:/.test(entFlash)?'':`<button class="consbtn" data-act="entsec" data-s="consultar" aria-expanded="${entOpen.has('consultar')}"><span>🔎 Consultar<br><small class="mut">Caducidades, lotes, horarios y repartos anteriores</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-    ${entOpen.has('consultar')?`<div class="consbox" style="--k:var(--brand)">
-    ${esec('cad','Caducidades próximas',`<div class="row" id="cadf"><button data-act="cadf" data-m="3" aria-pressed="true">&lt; 3 meses</button><button data-act="cadf" data-m="6">&lt; 6 meses</button><button data-act="cadf" data-m="0">Caducados</button></div><div id="cadlist" class="mt"><div class="mut">Cargando…</div></div>`)}
-    ${esec('lot','Buscar un lote',`<div class="searchbox"><input id="lotq" type="search" placeholder="Número de lote" aria-label="Buscar lote"></div><div id="lotres"></div>`)}
-    ${esec('hor','Horarios de los repartos',horariosHTML())}
-    ${esec('ant','Repartos de los últimos 7 días',anterioresHTML())}
-    ${rxHist.length?esec('his','Últimas recepciones en este móvil',`<ul class="list">${rxHist.slice(0,8).map(h=>`<li style="padding:10px 14px"><b>${new Date(h.start).toLocaleDateString('es-ES')}</b>${h.prov?' · '+esc(h.prov):''}${h.alb?' · Albarán '+esc(h.alb):''}<br><span class="mut">${h.lines} líneas · ${h.units} unidades${h.saved?'':' · pendiente de enviar'}</span></li>`).join('')}</ul>`):''}
-</div>`:''}`}`;
+    ${/Apuntado:/.test(entFlash)?'':`<button class="consbtn" data-act="entpage" data-p="seg"><span>👁 Avisar cuando llegue${segPend().length?` <span class="cb" style="background:#E0A800;color:#1B1400">${segPend().length}</span>`:''}<br><small class="mut">Medicamentos en seguimiento</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="consbtn" data-act="entpage" data-p="consultar"><span>🔎 Consultar<br><small class="mut">Caducidades, lotes, horarios y repartos anteriores</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}`;
     $('#rxwho').addEventListener('change',e=>ls.set('rxWho',e.target.value.trim()));
     if($('#lotq'))$('#lotq').addEventListener('input',e=>lotSearch(e.target.value));
     if($('#cadlist')||$('#lotq'))loadEntRows();
@@ -1151,6 +1154,13 @@ async function segArrived(id,ctx){const x=segList.find(y=>y.id===id);if(!x)retur
   const data={id,qty:ctx.qty||'',lote:ctx.lote||'',cad:ctx.cad||'',cn:ctx.cn||x.cn||'',u:ctx.u||x.u||'',recibe:ls.get('rxWho',''),alb:rx?rx.alb||'':''};
   x.estado='Llegado';x.llegado=now.toISOString().slice(0,16);x.qty=data.qty;x.lote=data.lote;x.recibe=data.recibe;
   const j=await segPost({accion:'seguimientoLlegado',...data});if(!j)x.pendLleg=data;ls.set('seg',segList);return j}
+function consHTML(){return `<div class="consbox" style="--k:var(--brand)">
+    ${esec('cad','Caducidades próximas',`<div class="row" id="cadf"><button data-act="cadf" data-m="3" aria-pressed="true">&lt; 3 meses</button><button data-act="cadf" data-m="6">&lt; 6 meses</button><button data-act="cadf" data-m="0">Caducados</button></div><div id="cadlist" class="mt"><div class="mut">Cargando…</div></div>`)}
+    ${esec('lot','Buscar un lote',`<div class="searchbox"><input id="lotq" type="search" placeholder="Número de lote" aria-label="Buscar lote"></div><div id="lotres"></div>`)}
+    ${esec('hor','Horarios de los repartos',horariosHTML())}
+    ${esec('ant','Repartos de los últimos 7 días',anterioresHTML())}
+    ${rxHist.length?esec('his','Últimas recepciones en este móvil',`<ul class="list">${rxHist.slice(0,8).map(h=>`<li style="padding:10px 14px"><b>${new Date(h.start).toLocaleDateString('es-ES')}</b>${h.prov?' · '+esc(h.prov):''}${h.alb?' · Albarán '+esc(h.alb):''}<br><span class="mut">${h.lines} líneas · ${h.units} unidades${h.saved?'':' · pendiente de enviar'}</span></li>`).join('')}</ul>`):''}
+</div>`}
 function segHTML(){const P=segPend(),L=segList.filter(x=>x.estado==='Llegado').sort((a,b)=>String(b.llegado).localeCompare(String(a.llegado))).slice(0,5);
   let add='';if(segAdd){const m=segAdd.k?BY[segAdd.k]:null;add=m||segAdd.cima?`<div class="tile" style="margin-top:10px"><small>NUEVO SEGUIMIENTO</small><div style="font-weight:700;font-size:17px;margin:4px 0">${esc(m?m.pa:segAdd.cima)}</div>${m?chip(m):''}
     <div class="mt"><label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="radio" name="segmodo" value="med" checked> Solo este medicamento</label>
@@ -1187,7 +1197,7 @@ function arrUndo(id){if(!arrT[id])return;clearTimeout(arrT[id]);delete arrT[id];
 async function arrSend(){if(!hojaOK())return;const rows=llegadas.filter(l=>!l.sent&&!arrT[l.id]);if(!rows.length)return;
   try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({accion:'reparto',clave:cfg.clave,filas:rows.map(({id,fecha,hora,dia,prov,who})=>({id,fecha,hora,dia,prov,who}))})});const j=await r.json();if(j.ok){rows.forEach(l=>l.sent=1);ls.set('llegadas',llegadas)}}catch(e){}}
 async function loadRepartos(){entRepLoaded=true;if(!hojaOK())return;try{const r=await fetch(cfg.url+(cfg.url.includes('?')?'&':'?')+'tipo=repartos&clave='+encodeURIComponent(cfg.clave));const j=await r.json();if(j.ok){repRows=j.filas||[];if(!rx&&!entStep&&$('#v-ent')&&!$('#v-ent').hidden)renderEnt()}}catch(e){}}
-let entEditP='',entEditFor='';
+let entEditP='',entEditFor='';var entPage=null;
 function anterioresHTML(){const lim=dayStr(new Date(Date.now()-7*864e5)),rs=allArr().filter(r=>r.fecha>=lim).sort((a,b)=>(b.fecha+String(b.hora).padStart(5,'0')).localeCompare(a.fecha+String(a.hora).padStart(5,'0')));
   return rs.length?`<ul class="list">${rs.map(r=>`<li class="row" style="padding:8px 12px;justify-content:space-between;flex-wrap:nowrap"><span><b>${esc(r.prov)}</b><br><span class="mut">${new Date(r.fecha+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} · ${esc(r.hora)}</span></span><button data-act="arred" data-id="${esc(r.id)}">Corregir</button></li>`).join('')}</ul>`:'<div class="empty">No hay repartos apuntados estos días.</div>'}
 async function arrEdit(id,ch){
