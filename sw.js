@@ -1,4 +1,4 @@
-const VERSION = 'dondeva-33';
+const VERSION = 'dondeva-34';
 const LIBS = 'dondeva-libs-1';
 const CORE = ['./', 'index.html', 'meds.json', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE))); self.skipWaiting(); });

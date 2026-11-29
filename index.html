@@ -109,6 +109,8 @@ nav svg{width:24px;height:24px}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 2px 0 6px}
 .consbtn{width:100%;margin-top:22px;display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:64px;padding:10px 16px;border-radius:18px;font-size:18px;font-weight:700}.consbtn small{font-weight:400;font-size:13px}.consbtn svg{transition:transform .2s}.consbtn[aria-expanded=true] svg{transform:rotate(90deg)}.consbox{padding:6px 2px 0}
 .pausebar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}.pausebar button{min-height:40px;font-size:15px}.arrc.paused{border-color:#E0A800;background:#FFF9E0}
+.segov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}.segbox{background:var(--card,#fff);border-radius:22px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto;border:4px solid #E0A800;animation:segp .5s ease 2}
+.segh{background:#E0A800;color:#1B1400;font-weight:800;font-size:18px;text-align:center;border-radius:12px;padding:10px;margin-bottom:12px}.segi{padding:10px 0;border-bottom:1px solid var(--line)}@keyframes segp{50%{transform:scale(1.03)}}
 .spin{width:44px;height:44px;border:5px solid var(--line);border-top-color:var(--pri);border-radius:50%;margin:0 auto;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pri)}
 .tile small{display:block}.bigb{width:100%;min-height:72px;font-size:21px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px}
@@ -346,6 +348,7 @@ function lock(k,why){
   if(mode==='rx'){rxAddMed(k);hist=[];return}
   locked=k;clearInterval(bcT);clearTimeout(loopT);state(why,false);vib();$('#out').innerHTML='';
   showRes(k,'✓ '+why,lastText?`<button data-act="alts">No es este</button>`:'');
+  {const sm=segMatch(k,'');if(sm.length)segAlert(sm,{u:BY[k]?BY[k].u:''})}
 }
 function link(cn,k){
   links.set(cn,{k,n:nameOf(BY[k])});ls.set('cnLinks',Object.fromEntries(links));renderCN();queueSave(cn,k);
@@ -410,6 +413,17 @@ document.addEventListener('click',e=>{
   else if(a==='albuse'){if(albPend){const c=albPend;albPend=null;albMsg='';albPage(c)}}
   else if(a==='albgo'){const L=albLive();if(!L.length)return;rx.stage='conf';const i=L.findIndex(e=>!e.conf);rx.ci=i<0?0:i;albChange='';saveRx();renderEnt();scrollTo(0,0)}
   else if(a==='rxpause')rxPause();
+  else if(a==='segnew'){segAdd={};segCN='';segCima='';entOpen.add('seg');renderEnt();setTimeout(()=>{const q=$('#segq');if(q){q.addEventListener('input',()=>segSearch(q.value));q.focus()}},0)}
+  else if(a==='segpick'){segAdd={k:b.dataset.k,cn:''};renderEnt()}
+  else if(a==='segpickc'){segAdd={k:'',cn:segCN,cima:segCima};renderEnt()}
+  else if(a==='segcancel'){segAdd=null;renderEnt()}
+  else if(a==='segsave'){const m=segAdd.k?BY[segAdd.k]:null,modo=(document.querySelector('input[name=segmodo]:checked')||{}).value||'med',h=($('#seghasta').value||'').match(/(\d{1,2})\D(\d{1,2})\D(\d{2,4})/);
+    const cn=segAdd.cn||[...links].find(([c,v])=>v.k===segAdd.k&&/^\d{6}$/.test(c))?.[0]||'';
+    const x={id:'S'+Date.now().toString(36),creado:new Date().toISOString().slice(0,16),pide:$('#segpide').value.trim(),cn,med:m?(m.den||m.pa):segAdd.cima,pa:m?paTxt(m):segAdd.cima,modo,nota:$('#segnota').value.trim(),hasta:h?`${h[3].length===2?'20'+h[3]:h[3]}-${h[2].padStart(2,'0')}-${h[1].padStart(2,'0')}`:'',estado:'Pendiente',u:m?m.u:'',k:segAdd.k||'',local:1};
+    segList.unshift(x);ls.set('seg',segList);segAdd=null;entFlash='<div class="ok" style="font-size:16px">👁 Seguimiento guardado. Avisaré cuando llegue.</div>';renderEnt();segFlush().then(()=>{if(document.getElementById('segbox'))renderEnt()})}
+  else if(a==='segdel'){if(b.dataset.sure){const x=segList.find(y=>y.id===b.dataset.id);if(x){x.estado='Cancelado';ls.set('seg',segList);if(!x.local)segPost({accion:'seguimientoQuitar',id:x.id});else segList=segList.filter(y=>y!==x)}renderEnt()}else{b.dataset.sure=1;b.textContent='¿Seguro?'}}
+  else if(a==='segclose'){b.closest('.segov').remove()}
+  else if(a==='segok'){const ov=b.closest('.segov'),c0=ov._ctx||{},ctx=(c0.byId&&c0.byId[b.dataset.id])||c0;b.disabled=true;b.textContent='Guardando…';segArrived(b.dataset.id,ctx).then(j=>{const it=b.closest('.segi');it.innerHTML=`<div style="font-size:17px;font-weight:700;color:var(--pri)">✓ Marcado como llegado</div><div class="mut">${j?(j.avisos?'Avisado a '+j.avisos+' sistema'+(j.avisos===1?'':'s')+' externo'+(j.avisos===1?'':'s'):'Guardado en la hoja'):'Se enviará a la hoja cuando haya conexión'}</div>`;if(!ov.querySelector('[data-act=segok]'))setTimeout(()=>ov.remove(),1800)})}
   else if(a==='rxresume')rxResume(b.dataset.id);
   else if(a==='rxpdel'){if(b.dataset.sure){rxPaused=rxPaused.filter(x=>x.id!==b.dataset.id);savePaused();renderEnt()}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez'}}
   else if(a==='rxtoalb'){if(stream)stopCam();rx.stage='alb';rx.exp=rx.exp||[];rx.peds=rx.peds||[];saveRx();renderEnt()}
@@ -759,6 +773,7 @@ async function rxScan(key,g,how){
   if(g.serie)rx.serials.push((key||'')+'|'+g.serie);
   let l=rxFind(key,k,g.lote||'',g.cad||'');
   if(l){l.qty++}else{l={id:now.toString(36)+Math.random().toString(36).slice(2,5),key:key||'',code:key||'',k,name:name||(key?keyLabel(key):'Sin código'),lote:g.lote||'',cad:g.cad||'',qty:1};rx.lines.unshift(l)}
+  {const sm=segMatch(l.k,isCN(key)?key:'');if(sm.length)segAlert(sm,{qty:l.qty,lote:l.lote,cad:l.cad,cn:isCN(key)?key:'',u:BY[l.k]?BY[l.k].u:''})}
   saveRx();vib();if(albM)albList();else{toast('＋ '+l.name+(l.lote?' · lote '+l.lote:'')+(l.cad?' · cad '+fmtCad(l.cad):''),false,monthsLeft(l.cad)!==null&&monthsLeft(l.cad)<3);renderRxLines()}
   if(!k&&key&&isCN(key)){try{const r=await cima(key);if(r.nombre){l.name=r.nombre;const eq=equivalents(r);if(eq.length&&eq.every(e=>e.u===eq[0].u)){l.k=eq[0].k;link(key,l.k);l.name=BY[l.k].pa}saveRx();renderRxLines();albList()}}catch(e){}}
 }
@@ -817,6 +832,7 @@ function renderEnt(){
     ${pend.map(l=>{const done=revd.has(l.id);return `<div class="arrc${done?' done':''}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:center"><div><b>${esc(l.prov)}</b> · ${esc(l.hora)}<br><span class="mut">${done?'✓ Revisado':'Sin revisar'}</span></div><button data-act="arred" data-id="${esc(l.id)}" style="min-height:44px">Corregir</button></div>${done?'':rxPaused.some(x=>x.arr===l.id)?`<button class="pri" data-act="rxstart" data-arr="${esc(l.id)}">▶ Continuar la revisión</button>`:`<button class="pri" data-act="rxstart" data-arr="${esc(l.id)}">Revisar lo que ha llegado</button>`}</div>`}).join('')}
     <label class="mut" for="rxwho" style="display:block;margin-top:14px">Tu nombre</label><input id="rxwho" type="search" value="${esc(ls.get('rxWho',''))}" placeholder="Nombre o iniciales">
     <button data-act="rxstart" style="width:100%;min-height:48px;margin-top:10px">Revisar una entrada sin reparto apuntado</button>
+    ${/Apuntado:/.test(entFlash)?'':`<button class="consbtn" data-act="entsec" data-s="seg" aria-expanded="${entOpen.has('seg')}"><span>👁 Avisar cuando llegue${segPend().length?` <span class="cb" style="background:#E0A800;color:#1B1400">${segPend().length}</span>`:''}<br><small class="mut">Medicamentos en seguimiento</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>${entOpen.has('seg')?segHTML():''}`}
     ${/Apuntado:/.test(entFlash)?'':`<button class="consbtn" data-act="entsec" data-s="consultar" aria-expanded="${entOpen.has('consultar')}"><span>🔎 Consultar<br><small class="mut">Caducidades, lotes, horarios y repartos anteriores</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     ${entOpen.has('consultar')?`<div class="consbox" style="--k:var(--brand)">
     ${esec('cad','Caducidades próximas',`<div class="row" id="cadf"><button data-act="cadf" data-m="3" aria-pressed="true">&lt; 3 meses</button><button data-act="cadf" data-m="6">&lt; 6 meses</button><button data-act="cadf" data-m="0">Caducados</button></div><div id="cadlist" class="mt"><div class="mut">Cargando…</div></div>`)}
@@ -828,7 +844,8 @@ function renderEnt(){
     $('#rxwho').addEventListener('change',e=>ls.set('rxWho',e.target.value.trim()));
     if($('#lotq'))$('#lotq').addEventListener('input',e=>lotSearch(e.target.value));
     if($('#cadlist')||$('#lotq'))loadEntRows();
-    if(!entRepLoaded)loadRepartos();
+    if(!entRepLoaded)loadRepartos();if(!segLoaded)loadSeg();
+    {const q=$('#segq');if(q&&!q.dataset.b){q.dataset.b=1;q.addEventListener('input',()=>segSearch(q.value))}}
   }
 }
 async function loadEntRows(){
@@ -1009,6 +1026,7 @@ async function albPage(cv){rx.stage='reading';albSetProg('Leyendo el albarán…
   albMsg=items.length?`✓ Hoja ${rx.pages}: ${items.length} línea${items.length===1?'':'s'} leída${items.length===1?'':'s'}${via==='ia'?' con IA':''}.`+(via!=='ia'&&albIAerr?' (La IA no ha respondido: '+albIAerr+'. Se ha usado el lector del móvil.)':''):'No he encontrado líneas de medicamentos en esta foto. Repítela más cerca, de frente y con buena luz.';
   saveRx();renderEnt();albResolving+=items.length;
   for(const e of items){await albResolve(e);albResolving--;saveRx();const pr=$('#albres2');if(pr)pr.textContent=albResolving?`Buscando en el sistema… faltan ${albResolving}`:'✓ Listo'}
+  if(rx){const hits=[],cx={};for(const e of items){const m=segMatch(e.k,e.cn);if(m.length){e.seg=m.map(x=>x.id);hits.push(...m);const lt=e.lotes[0]||{};m.forEach(x=>cx[x.id]={qty:e.qty,lote:e.lotes.map(l=>l.lote).filter(Boolean).join(' / '),cad:lt.cad||'',cn:e.cn||'',u:BY[e.k]?BY[e.k].u:''})}}if(hits.length){saveRx();segAlert([...new Map(hits.map(x=>[x.id,x])).values()],{byId:cx})}}
   if(rx&&rx.stage==='alb')renderEnt()}
 const albLive=()=>rx&&rx.exp?rx.exp.filter(e=>!e.del):[];
 function loteEq(a,b){const f=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9£€]/g,'').replace(/[£€]/g,'E').replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/Z/g,'2').replace(/B/g,'8');const x=f(a),y=f(b);return !!x&&!!y&&(x===y||(x.length>3&&lev(x,y,1)<=1))}
@@ -1055,6 +1073,7 @@ function renderAlb0(v){
       <div class="row" style="margin-top:4px;flex-wrap:nowrap;gap:8px"><label style="flex:0 0 74px" class="mut">Cantidad<input class="albin" data-f="qty" data-id="${e.id}" type="number" inputmode="numeric" min="0" value="${e.qty}" style="font-size:20px;font-weight:700"></label>
       <label style="flex:1" class="mut">Lote<input class="albin" data-f="lote" data-id="${e.id}" value="${esc(lt.lote)}" placeholder="—"></label>
       <label style="flex:1" class="mut">Caducidad<input class="albin" data-f="cad" data-id="${e.id}" inputmode="numeric" maxlength="7" placeholder="MM/AAAA" value="${esc(fmtCad(lt.cad))}"></label></div></div>
+    ${e.k&&segMatch(e.k,e.cn).length?`<div class="note" style="font-size:16px;margin-top:10px">👁 <b>En seguimiento:</b> ${esc(segMatch(e.k,e.cn).map(x=>x.nota||('lo pidió '+(x.pide||'alguien'))).join(' · '))}</div>`:''}
     <div class="tile" style="margin-top:10px;border:2px solid ${e.k?'var(--pri)':'#E0A800'}"><small>EN EL SISTEMA</small>
       ${e.k?albMedHTML(e.k)+`<div class="mut" style="margin-top:6px;font-size:13px">${/compru/.test(e.src||'')?'<b style="color:#A35F00">⚠ '+esc(e.src)+'</b>':esc(e.src||'')}${e.cima&&e.src&&!/asociado/.test(e.src)?' · CIMA: '+esc(e.cima):''}</div>`:`<div style="font-size:17px;margin:6px 0">${e.cima?'CIMA: <b>'+esc(e.cima)+'</b><br>':''}No lo encuentro en la guía.</div>`}</div>
     ${albChange===e.id?`<div class="tile" style="margin-top:10px"><small>BUSCAR EL MEDICAMENTO CORRECTO</small><input id="albq" type="search" placeholder="Nombre, principio activo o CN" style="margin-top:6px" autocomplete="off"><div id="albr" class="mt"></div>
@@ -1105,8 +1124,50 @@ async function albScan(key,g){const L=albLive();const kk=key&&links.has(key)?lin
   if(!e&&key&&isCN(key)){try{const r=await cima(key);if(r.nombre){const eq=new Set(equivalents(r).map(m=>m.k));e=L.find(x=>x.k&&eq.has(x.k))||L.filter(x=>!x.cn).map(x=>({x,s:nameSim(x.desc,r.nombre)})).filter(o=>o.s>=.5).sort((a,b)=>b.s-a.s).map(o=>o.x)[0];if(e&&e.k&&!links.has(key))link(key,e.k)}}catch(err){}}
   if(!e)return false;
   e.got++;const s=e.sc.find(s=>s.lote===(g.lote||'')&&s.cad===(g.cad||''));if(!s&&(g.lote||g.cad))e.sc.push({lote:g.lote||'',cad:g.cad||''});
+  {const sm=segMatch(e.k,e.cn||key);if(sm.length)segAlert(sm,{qty:e.qty,lote:g.lote,cad:g.cad,cn:e.cn||key,u:BY[e.k]?BY[e.k].u:''})}
   const inc=albInc(e).filter(t=>!/^Faltan|^Sobran/.test(t));saveRx();vib();
   toast(`${BY[e.k]?BY[e.k].pa:e.desc}: ${e.got} de ${e.qty}`+(inc.length?' · ⚠ '+inc[0]:(g.lote&&e.lotes.some(l=>l.lote)?' · lote ✓':'')),!!inc.length||e.got>e.qty);albList();return true}
+
+/* ---------- seguimiento: avisar cuando llegue ---------- */
+let segList=ls.get('seg',[]),segLoaded=false,segShown=new Set(),segAdd=null;
+const uDoses=t=>{const o=new Set();for(const m of norm(t).matchAll(/(\d+(?:\.\d+)?) ?(MG|G|MCG|UI)\b/g))o.add(String(m[2]==='G'?+m[1]*1000:+m[1]));return[...o].sort()};
+const paKey=t=>{const w=norm(t).split(' ').filter(x=>x.length>2&&!/\d/.test(x));return (w[0]||'')+'|'+uDoses(t).join(',')};
+const paTxt=m=>{const d=uDoses(m.pa).length?[]:uDoses(m.den||'');return (m.pa+(d.length?' '+d.join('/')+' MG':'')).trim()};
+const segPend=()=>{const today=dayStr(new Date());return segList.filter(x=>x.estado==='Pendiente'&&(!x.hasta||x.hasta>=today))};
+function segMatch(k,cn){const m=BY[k],pk=m?paKey(paTxt(m)):'';return segPend().filter(x=>(x.cn&&cn&&x.cn===cn)||(x.k&&k&&x.k===k)||(x.modo==='pa'&&pk&&paKey(x.pa)===pk))}
+async function loadSeg(){segLoaded=true;if(!hojaOK())return;try{const r=await fetch(cfg.url+(cfg.url.includes('?')?'&':'?')+'tipo=seguimiento&clave='+encodeURIComponent(cfg.clave));const j=await r.json();if(j.ok){const loc=segList.filter(x=>x.local);segList=[...(j.filas||[]),...loc.filter(l=>!(j.filas||[]).some(f=>f.id===l.id))];ls.set('seg',segList);segFlush();if(document.getElementById('segbox'))renderEnt()}}catch(e){}}
+async function segPost(d){if(!hojaOK())return false;try{const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({clave:cfg.clave,...d})});const j=await r.json();return j.ok?j:false}catch(e){return false}}
+async function segFlush(){for(const x of segList.filter(x=>x.local)){const j=await segPost({accion:'seguir',id:x.id,pide:x.pide,cn:x.cn,med:x.med,pa:x.pa,modo:x.modo,nota:x.nota,hasta:x.hasta,u:x.u,k:x.k});if(j)delete x.local}
+  for(const x of segList.filter(x=>x.pendLleg)){const j=await segPost({accion:'seguimientoLlegado',...x.pendLleg});if(j)delete x.pendLleg}ls.set('seg',segList)}
+function segBeep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.22,.44].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.15)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200,100,400])}catch(e){}}
+function segAlert(items,ctx){items=items.filter(x=>!segShown.has(x.id+'|'+(rx?rx.id:'')));if(!items.length)return;items.forEach(x=>segShown.add(x.id+'|'+(rx?rx.id:'')));segBeep();
+  const d=document.createElement('div');d.className='segov';d.innerHTML=`<div class="segbox" role="alertdialog" aria-label="Medicamento en seguimiento"><div class="segh">⚠ MEDICAMENTO EN SEGUIMIENTO</div>
+  ${items.map(x=>`<div class="segi" data-id="${esc(x.id)}"><div style="font-size:19px;font-weight:700">${esc(x.modo==='pa'?x.pa:x.med)}</div>${x.modo==='pa'?`<div class="mut">Cualquier presentación</div>`:''}
+  ${x.nota?`<div style="font-size:16px;margin-top:4px">📝 ${esc(x.nota)}</div>`:''}${x.pide?`<div class="mut">Lo pidió: ${esc(x.pide)}</div>`:''}
+  <div class="row mt" style="flex-wrap:nowrap"><button class="pri" data-act="segok" data-id="${esc(x.id)}" style="flex:1;min-height:56px;font-size:17px">✓ Ha llegado</button></div></div>`).join('')}
+  <button data-act="segclose" style="width:100%;min-height:52px;margin-top:10px">Ahora no</button></div>`;
+  d._ctx=ctx||{};document.body.appendChild(d)}
+async function segArrived(id,ctx){const x=segList.find(y=>y.id===id);if(!x)return;const now=new Date();
+  const data={id,qty:ctx.qty||'',lote:ctx.lote||'',cad:ctx.cad||'',cn:ctx.cn||x.cn||'',u:ctx.u||x.u||'',recibe:ls.get('rxWho',''),alb:rx?rx.alb||'':''};
+  x.estado='Llegado';x.llegado=now.toISOString().slice(0,16);x.qty=data.qty;x.lote=data.lote;x.recibe=data.recibe;
+  const j=await segPost({accion:'seguimientoLlegado',...data});if(!j)x.pendLleg=data;ls.set('seg',segList);return j}
+function segHTML(){const P=segPend(),L=segList.filter(x=>x.estado==='Llegado').sort((a,b)=>String(b.llegado).localeCompare(String(a.llegado))).slice(0,5);
+  let add='';if(segAdd){const m=segAdd.k?BY[segAdd.k]:null;add=m||segAdd.cima?`<div class="tile" style="margin-top:10px"><small>NUEVO SEGUIMIENTO</small><div style="font-weight:700;font-size:17px;margin:4px 0">${esc(m?m.pa:segAdd.cima)}</div>${m?chip(m):''}
+    <div class="mt"><label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="radio" name="segmodo" value="med" checked> Solo este medicamento</label>
+    <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="radio" name="segmodo" value="pa"> Cualquier presentación de <b>${esc(m?paTxt(m):segAdd.cima.split(' ').slice(0,3).join(' '))}</b></label></div>
+    <label class="mut" for="segnota">Nota (para quién es, urgencia…)</label><input id="segnota" type="search" placeholder="Ej.: lo espera UPE, urgente">
+    <div class="row mt" style="flex-wrap:nowrap"><div style="flex:1"><label class="mut" for="segpide">Lo pide</label><input id="segpide" type="search" value="${esc(ls.get('rxWho',''))}"></div><div style="flex:1"><label class="mut" for="seghasta">Avisar hasta (opcional)</label><input id="seghasta" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA"></div></div>
+    <div class="row mt"><button class="pri" data-act="segsave" style="flex:1;min-height:52px">Guardar seguimiento</button><button data-act="segcancel">Cancelar</button></div></div>`
+    :`<div class="tile" style="margin-top:10px"><small>¿QUÉ MEDICAMENTO QUIERES SEGUIR?</small><input id="segq" type="search" placeholder="Nombre, principio activo o CN" style="margin-top:6px" autocomplete="off"><div id="segr" class="mt"></div><div class="row mt"><button data-act="segcancel" style="flex:1">Cancelar</button></div></div>`}
+  return `<div id="segbox">${add||`<button class="pri" data-act="segnew" style="width:100%;min-height:52px;margin-top:8px">＋ Avisar cuando llegue un medicamento</button>`}
+  ${P.length?P.map(x=>`<div class="rxl" style="border-left:6px solid #E0A800"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><div style="flex:1"><b>${esc(x.modo==='pa'?x.pa:x.med)}</b>${x.modo==='pa'?' <span class="mut">(cualquier presentación)</span>':''}<div class="mut">${x.nota?esc(x.nota)+' · ':''}${x.pide?'Pide '+esc(x.pide):''}${x.hasta?' · hasta '+esc(x.hasta.split('-').reverse().join('/')):''}${x.local?' · sin enviar a la hoja':''}</div></div><button data-act="segdel" data-id="${esc(x.id)}" style="min-height:40px">Quitar</button></div></div>`).join(''):'<div class="empty">No hay medicamentos en seguimiento.</div>'}
+  ${L.length?`<div class="mut" style="margin-top:12px;font-weight:700">Llegados últimamente</div>`+L.map(x=>`<div class="rxl" style="border-left:6px solid var(--pri)"><b>${esc(x.med)}</b><div class="mut">✓ ${esc(String(x.llegado).replace('T',' '))}${x.qty?' · '+x.qty+' uds':''}${x.lote?' · lote '+esc(x.lote):''}${x.recibe?' · '+esc(x.recibe):''}</div></div>`).join(''):''}</div>`}
+let segST;function segSearch(q){clearTimeout(segST);segST=setTimeout(async()=>{const box=$('#segr');if(!box)return;q=q.trim();if(!q){box.innerHTML='';return}let res=search(q).slice(0,8).map(m=>m.k),note='';
+  if(/^\d{6,7}$/.test(q)){const cn=q.slice(0,6);if(links.has(cn)&&BY[links.get(cn).k])res=[links.get(cn).k];else{const r=await cima(cn);if(r.nombre){note=r.nombre;res=[...new Set([...equivalents(r).map(m=>m.k),...res])].slice(0,8);segCN=cn;segCima=r.nombre}}}
+  else if(!res.length)res=matchText(q).map(x=>x.m.k);
+  box.innerHTML=(note?`<button data-act="segpickc" style="width:100%;text-align:left;margin-bottom:6px">CIMA: <b>${esc(note)}</b><br><span class="mut">Seguir este CN aunque no esté en la guía</span></button>`:'')+(res.length?`<ul class="list">${res.map(k=>{const m=BY[k];return m?`<li><button data-act="segpick" data-k="${esc(k)}" style="width:100%;text-align:left;background:none;border:0;padding:12px 14px;min-height:56px"><b>${esc(m.pa)}</b>${m.den?' <span class="mut">'+esc(m.den)+'</span>':''}<br>${chip(m)}</button></li>`:''}).join('')}</ul>`:'<div class="empty">Sin resultados.</div>')},250)}
+let segCN='',segCima='';
+window.addEventListener('online',segFlush);
 
 const PROVS=['Integra2','Maresa Logística','RDA','DHL','Nacex','Movianto','Tipsa','Guillén'];
 const TRUCK='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>';
