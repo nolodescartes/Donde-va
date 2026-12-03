@@ -181,7 +181,7 @@ const toks=s=>norm(s).split(' ').filter(t=>t.length>1||/\d/.test(t));
 const nameOf=m=>m.den||m.pa;
 const BASECN=new Map();class LinkMap extends Map{get(c){return BASECN.has(c)?BASECN.get(c):super.get(c)}has(c){return BASECN.has(c)||super.has(c)}}
 let links=new LinkMap(Object.entries(ls.get('cnLinks',{})));
-fetch('meds.json').then(r=>r.json()).then(rows=>{
+fetch('meds.json',{cache:'no-cache'}).then(r=>r.json()).then(rows=>{
   MEDS=rows.map((r,i)=>{const m={u:r[0],pa:r[1]||r[2],den:r[2],sap:r[3],note:r[4],cn:r[5]||'',sub:r[7]||''};m.k=r[6]||m.sap||('x'+i);m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap+' '+m.cn))];return m});
   MEDS.forEach(m=>{if(/^\d{6}$/.test(m.cn)){BASECN.set(m.cn,{k:m.k,n:m.pa});BY['n'+m.cn]=m}});
   MEDS.forEach(m=>{BY[m.k]=m;m.t.forEach(t=>VOC[t]=(VOC[t]||0)+1)});
