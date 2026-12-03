@@ -182,7 +182,7 @@ const nameOf=m=>m.den||m.pa;
 const BASECN=new Map();class LinkMap extends Map{get(c){return BASECN.has(c)?BASECN.get(c):super.get(c)}has(c){return BASECN.has(c)||super.has(c)}}
 let links=new LinkMap(Object.entries(ls.get('cnLinks',{})));
 fetch('meds.json').then(r=>r.json()).then(rows=>{
-  MEDS=rows.map((r,i)=>{const m={u:r[0],pa:r[1]||r[2],den:r[2],sap:r[3],note:r[4],cn:r[5]||''};m.k=r[6]||m.sap||('x'+i);m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap+' '+m.cn))];return m});
+  MEDS=rows.map((r,i)=>{const m={u:r[0],pa:r[1]||r[2],den:r[2],sap:r[3],note:r[4],cn:r[5]||'',sub:r[7]||''};m.k=r[6]||m.sap||('x'+i);m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap+' '+m.cn))];return m});
   MEDS.forEach(m=>{if(/^\d{6}$/.test(m.cn)){BASECN.set(m.cn,{k:m.k,n:m.pa});BY['n'+m.cn]=m}});
   MEDS.forEach(m=>{BY[m.k]=m;m.t.forEach(t=>VOC[t]=(VOC[t]||0)+1)});
   for(const t in VOC)IDF[t]=Math.log(1+MEDS.length/VOC[t]);
@@ -216,7 +216,7 @@ function fKey(raw){const v=String(raw).replace(/\x1d/g,'');let m=v.match(/^(?:\]
 function cnFor(k){if(BY[k]&&BY[k].cn&&isCN(BY[k].cn))return BY[k].cn;for(const [c,v] of links)if(v.k===k&&isCN(c))return c;return ''}
 function codeFor(k){for(const [c,v] of links)if(v.k===k&&!isCN(c))return c.slice(1);return ''}
 function codes(m){const c=cnFor(m.k);return [c?'CN: '+esc(c):'',m.sap?'SAP: '+esc(m.sap):''].filter(Boolean).join(' · ')}
-function itemList(ms,act='show'){return `<ul class="list">${ms.map(m=>`<li><button class="item" data-act="${act}" data-k="${esc(m.k)}">${chip(m)}<span><span class="t">${esc(m.pa)}${m.extra?' <span style="font-size:11px;font-weight:700;color:#8A5A00;background:#FFF4C2;border-radius:6px;padding:1px 6px">AÑADIDO</span>':''}</span><span class="s">${esc(m.den||m.note)}</span><span class="s">${codes(m)}</span></span></button></li>`).join('')}</ul>`}
+function itemList(ms,act='show'){return `<ul class="list">${ms.map(m=>`<li><button class="item" data-act="${act}" data-k="${esc(m.k)}">${chip(m)}<span><span class="t">${esc(m.pa)}${m.extra?' <span style="font-size:11px;font-weight:700;color:#8A5A00;background:#FFF4C2;border-radius:6px;padding:1px 6px">AÑADIDO</span>':''}${m.sub?' <span style="font-size:11px;font-weight:700;color:#7A2E00;background:#FFE1C7;border-radius:6px;padding:1px 6px">SUSTITUIDO</span>':''}</span><span class="s">${esc(m.den||m.note)}</span><span class="s">${codes(m)}</span></span></button></li>`).join('')}</ul>`}
 const ICON={
 ag:'<path d="M3 3v18M21 3v18M3 9h18M3 15h18M3 21h18"/><rect x="6" y="5" width="4" height="4"/><rect x="12" y="6" width="3" height="3"/><rect x="7" y="11" width="5" height="4"/><rect x="15" y="17" width="4" height="4"/>',
 upe:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M12 11v5M9.5 13.5h5"/>',
@@ -242,11 +242,12 @@ function resultHTML(m,why,extra=''){
   <div class="ricon">${svgI(g,50,1.6)}</div>
   <div class="rgroup">${esc(GROUPS[g])}</div>
   <div class="rzone"><b>${esc(m.u)}</b><span>${esc(z.name)}</span></div></div>
-  <div class="rsheet">${frio}${cimaSlot(cn,m.k)}
+  <div class="rsheet">${frio}${subBox(m)}${cimaSlot(cn,m.k)}
   <div><div class="rname">${esc(m.pa)}</div>${m.den?`<div class="mut" style="font-size:15px">${esc(m.den)}</div>`:''}${m.note?`<div class="mut" style="font-size:15px"><b>Dónde:</b> ${esc(m.note)}</div>`:''}</div>
   <div class="tiles">${!cn&&codeFor(m.k)?`<div class="tile"><small>Código (sin CN)</small><b style="font-size:16px;color:var(--brand)">${esc(codeFor(m.k))}</b></div>`:`<div class="tile"><small>CN</small><b style="color:${cn?'var(--brand)':'#8AA396'}">${cn?esc(cn):'—'}</b></div>`}<div class="tile"><small>SAP</small><b>${esc(m.sap||'—')}</b></div></div>
   <div class="rbtns"><button class="pri" data-act="next">Siguiente caja <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>${assign}${extra}</div></div>`;
 }
+function subBox(m){const n=m.sub&&BY[m.sub];if(!n)return '';const z=zone(n.u);return `<div style="background:#FFF4C2;border:2px solid #E0B300;border-radius:14px;padding:12px 14px;color:#3D2E00;font-size:16px"><b>Sustituido</b><br>Ahora se usa <b>${esc(n.den||n.pa)}</b>. Va a <b>${esc(n.u)}</b> · ${esc(z.name)}${n.u!==m.u?` <b>(no a ${esc(m.u)})</b>`:''}.<button data-act="show" data-k="${esc(n.k)}" style="display:block;margin-top:10px;width:100%">Ver el nuevo</button></div>`}
 function showRes(k,why,extra){
   const m=BY[k];if(!m)return;const g=zone(m.u).g;
   const r=$('#v-res');r.style.setProperty('--k',`var(--${g})`);r.style.setProperty('--kf',GINK(g));r.style.setProperty('--kz',g==='ag'?'#1B1400':`var(--${g})`);
