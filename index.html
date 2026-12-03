@@ -179,9 +179,11 @@ let MEDS=[],BY={},VOC={},IDF={};
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/(\d),(\d)/g,'$1.$2').replace(/(\d)(MG|MCG|ML|UI|G|MGR|KG|L|%)\b/g,'$1 $2').replace(/[^A-Z0-9.%]+/g,' ').replace(/(^|\s)\.+|\.+(\s|$)/g,' ').trim();
 const toks=s=>norm(s).split(' ').filter(t=>t.length>1||/\d/.test(t));
 const nameOf=m=>m.den||m.pa;
-let links=new Map(Object.entries(ls.get('cnLinks',{})));
+const BASECN=new Map();class LinkMap extends Map{get(c){return BASECN.has(c)?BASECN.get(c):super.get(c)}has(c){return BASECN.has(c)||super.has(c)}}
+let links=new LinkMap(Object.entries(ls.get('cnLinks',{})));
 fetch('meds.json').then(r=>r.json()).then(rows=>{
-  MEDS=rows.map((r,i)=>{const m={u:r[0],pa:r[1],den:r[2],sap:r[3],note:r[4]};m.k=m.sap||('x'+i);m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap))];return m});
+  MEDS=rows.map((r,i)=>{const m={u:r[0],pa:r[1]||r[2],den:r[2],sap:r[3],note:r[4],cn:r[5]||''};m.k=r[6]||m.sap||('x'+i);m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap+' '+m.cn))];return m});
+  MEDS.forEach(m=>{if(/^\d{6}$/.test(m.cn)){BASECN.set(m.cn,{k:m.k,n:m.pa});BY['n'+m.cn]=m}});
   MEDS.forEach(m=>{BY[m.k]=m;m.t.forEach(t=>VOC[t]=(VOC[t]||0)+1)});
   for(const t in VOC)IDF[t]=Math.log(1+MEDS.length/VOC[t]);
   MEDS.forEach(m=>m.w=Math.sqrt(m.t.reduce((a,t)=>a+IDF[t],0)));
@@ -211,9 +213,9 @@ function chip(m){const z=zone(m.u);return `<span class="chip" style="--k:${gcol(
 const isCN=c=>/^\d{6}$/.test(c);
 const keyLabel=c=>isCN(c)?'CN '+c:String(c)[0]==='R'?'artículo '+String(c).slice(1):'código '+String(c).slice(1);
 function fKey(raw){const v=String(raw).replace(/\x1d/g,'');let m=v.match(/^(?:\]d2)?01(\d{14})/);let g=m?m[1]:'';if(!g){const d=v.replace(/\D/g,'');if(d.length===v.length&&[8,12,13,14].includes(d.length))g=d.padStart(14,'0')}if(!g||/^0?847000/.test(g)||/^0847000/.test(g))return '';return 'G'+g}
-function cnFor(k){for(const [c,v] of links)if(v.k===k&&isCN(c))return c;return ''}
+function cnFor(k){if(BY[k]&&BY[k].cn&&isCN(BY[k].cn))return BY[k].cn;for(const [c,v] of links)if(v.k===k&&isCN(c))return c;return ''}
 function codeFor(k){for(const [c,v] of links)if(v.k===k&&!isCN(c))return c.slice(1);return ''}
-function codes(m){return `CN: ${esc(cnFor(m.k))}${m.sap?' · SAP: '+esc(m.sap):''}`}
+function codes(m){const c=cnFor(m.k);return [c?'CN: '+esc(c):'',m.sap?'SAP: '+esc(m.sap):''].filter(Boolean).join(' · ')}
 function itemList(ms,act='show'){return `<ul class="list">${ms.map(m=>`<li><button class="item" data-act="${act}" data-k="${esc(m.k)}">${chip(m)}<span><span class="t">${esc(m.pa)}${m.extra?' <span style="font-size:11px;font-weight:700;color:#8A5A00;background:#FFF4C2;border-radius:6px;padding:1px 6px">AÑADIDO</span>':''}</span><span class="s">${esc(m.den||m.note)}</span><span class="s">${codes(m)}</span></span></button></li>`).join('')}</ul>`}
 const ICON={
 ag:'<path d="M3 3v18M21 3v18M3 9h18M3 15h18M3 21h18"/><rect x="6" y="5" width="4" height="4"/><rect x="12" y="6" width="3" height="3"/><rect x="7" y="11" width="5" height="4"/><rect x="15" y="17" width="4" height="4"/>',
@@ -391,7 +393,7 @@ document.addEventListener('click',e=>{
   else if(a==='adsave'){const pa=$('#adpa').value.trim().toUpperCase(),den=$('#adden').value.trim().toUpperCase(),sap=$('#adsap').value.replace(/\D/g,''),u=$('#adz').value,cn=b.dataset.cn;
     if(!pa){$('#adpa').focus();return}
     const k=sap&&!BY[sap]?sap:'n'+(cn||Date.now().toString(36));
-    const m=addMed({k,u,pa,den,sap});if(!m)return;m.extra=true;saveExtras();
+    const m=addMed({k,u,pa,den,sap});if(!m)return;if(m.k===k)m.extra=true;saveExtras();
     if(cn){link(cn,k)}else{queue.push({accion:'guardar',cn:'X'+k.slice(1),k,sap,pa,den,ubic:u,grupo:GROUPS[zone(u).g],cima:'',check:'Añadido a mano (no está en la guía)'});ls.set('colaHoja',queue);flush()}
     pendingCN='';$('#out').innerHTML='';locked=k;renderUbic();showRes(k,'✓ Añadido a la lista')}
   else if(a==='melist'){$('#cnres').innerHTML=itemList(MEDS.filter(m=>m.u==='M.E.').sort((a,b)=>a.pa.localeCompare(b.pa)),'cnpick');b.remove()}
@@ -573,7 +575,7 @@ async function flush(){
     const j=await r.json();if(!j.ok)throw new Error(j.error==='clave'?'La clave no coincide con la de la hoja.':'No se ha podido leer la hoja.');
     const nl=new Map();let addedX=false;for(const f of j.filas||[]){const raw=String(f.cn).trim(),cn=/^G\d{14}$/.test(raw)||/^R./.test(raw)?raw:raw.replace(/\D/g,'').padStart(6,'0').slice(-6);if(!BY[f.k]&&/^n/.test(f.k)&&f.pa&&f.u&&Z[f.u]){addMed({k:f.k,u:f.u,pa:f.pa,den:f.den,sap:f.sap});addedX=true}if(BY[f.k]&&(/^\d{6}$/.test(raw)||/^G\d{14}$/.test(raw)||/^R./.test(raw)))nl.set(cn,{k:f.k,n:nameOf(BY[f.k])})}
     for(const op of queue){if(op.accion==='guardar')nl.set(op.cn,{k:op.k,n:nameOf(BY[op.k])});else nl.delete(op.cn)}
-    links=nl;ls.set('cnLinks',Object.fromEntries(links));if(addedX)saveExtras();lastSync=Date.now();syncErr='';
+    links=new LinkMap(nl);ls.set('cnLinks',Object.fromEntries(links));if(addedX)saveExtras();lastSync=Date.now();syncErr='';
   }catch(e){syncErr=e&&e.message&&!/fetch|network|json/i.test(e.message)?e.message:'Sin conexión con la hoja. Se guardará cuando vuelva la conexión.'}
   syncing=false;renderCN();
 }
@@ -645,6 +647,7 @@ async function searchCN(cn){
 /* ---------- medicamentos añadidos a mano (no están en la guía) ---------- */
 let extras=ls.get('extras',[]);
 function addMed(e){
+  if(e&&/^n\d{6}$/.test(e.k)&&BASECN.has(e.k.slice(1)))return BY[BASECN.get(e.k.slice(1)).k];
   if(!e||!e.k||!e.u||!e.pa)return null;
   if(BY[e.k]){const m=BY[e.k];Object.assign(m,{u:e.u,pa:e.pa,den:e.den||'',sap:e.sap||'',note:e.note||''});m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap))];return m}
   const m={k:e.k,u:e.u,pa:e.pa,den:e.den||'',sap:e.sap||'',note:e.note||'',extra:true};m.t=[...new Set(toks(m.pa+' '+m.den+' '+m.sap))];
