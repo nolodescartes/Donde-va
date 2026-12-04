@@ -79,6 +79,10 @@ nav svg{width:24px;height:24px}
 .bnone{background:var(--soft);color:var(--mut)}
 .banner a{color:inherit;font-weight:700}
 /* ubicaciones */
+.seg{display:flex;gap:6px;margin-top:12px;background:#EEF2EF;border-radius:14px;padding:4px}.seg button{flex:1;border:0;background:transparent;border-radius:11px;padding:10px;font-weight:700;font-size:16px;color:#1F3328}.seg button[aria-selected=true]{background:#F2C500;color:#1B1400}
+.mapwrap{background:#F2F7F3;border:1.5px solid #CFE0D4;border-radius:14px;padding:10px;margin-top:10px}
+.fchips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.fchips button{border:1.5px solid #CFE0D4;background:#fff;border-radius:10px;padding:8px 6px;font-size:13px;font-weight:700;color:#1F3328;text-align:left;line-height:1.2}.fchips button small{display:block;font-weight:500;opacity:.65}.fchips button[aria-pressed=true]{background:#F2C500;border-color:transparent;color:#1B1400}
+.mbx{border:1.5px solid #E1E8E3;border-radius:12px;padding:8px 10px;margin-top:8px}.mbx.on{border-color:#E0B300;box-shadow:0 0 0 2px #F2C500;background:#FFFBE6}.mbx.loose{background:#FAFAF7}.mbn{font-size:15px;color:#3D4F45;margin-bottom:2px}.msec{margin:16px 0 2px;font-size:17px}
 .gcard{display:flex;align-items:center;gap:14px;width:100%;background:var(--k);color:var(--kf,#fff);border:0;border-radius:20px;padding:14px 16px;min-height:80px;text-align:left;margin-top:10px}
 .gcard .gi{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;flex:none}
 .gcard[data-g=ag] .gi{background:#1B1400;color:#F2C500}
@@ -120,6 +124,7 @@ nav svg{width:24px;height:24px}
 .arrc .pri{min-height:56px;font-size:18px;border-radius:16px}
 .empty{padding:18px;text-align:center;color:var(--mut);border:1px dashed #BFD6C8;border-radius:16px;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.dot.on{animation:none}header{transition:none}}
+.mbox{background:#F2F7F3;border:1.5px solid #CFE0D4;border-radius:14px;padding:12px 14px;color:#1F3328}
 </style>
 </head>
 <body>
@@ -242,11 +247,28 @@ function resultHTML(m,why,extra=''){
   <div class="ricon">${svgI(g,50,1.6)}</div>
   <div class="rgroup">${esc(GROUPS[g])}</div>
   <div class="rzone"><b>${esc(m.u)}</b><span>${esc(z.name)}</span></div></div>
-  <div class="rsheet">${frio}${subBox(m)}${cimaSlot(cn,m.k)}
+  <div class="rsheet">${frio}${subBox(m)}${mapBox(m)}${cimaSlot(cn,m.k)}
   <div><div class="rname">${esc(m.pa)}</div>${m.den?`<div class="mut" style="font-size:15px">${esc(m.den)}</div>`:''}${m.note?`<div class="mut" style="font-size:15px"><b>Dónde:</b> ${esc(m.note)}</div>`:''}</div>
   <div class="tiles">${!cn&&codeFor(m.k)?`<div class="tile"><small>Código (sin CN)</small><b style="font-size:16px;color:var(--brand)">${esc(codeFor(m.k))}</b></div>`:`<div class="tile"><small>CN</small><b style="color:${cn?'var(--brand)':'#8AA396'}">${cn?esc(cn):'—'}</b></div>`}<div class="tile"><small>SAP</small><b>${esc(m.sap||'—')}</b></div></div>
   <div class="rbtns"><button class="pri" data-act="next">Siguiente caja <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>${assign}${extra}</div></div>`;
 }
+const FACES={'1R':[1,'A'],'1L':[1,'B'],'2R':[2,'C'],'2L':[2,'C–D'],'3R':[3,'E–F'],'3L':[3,'G–J'],'4R':[4,'K–L'],'4L':[4,'LL–M'],'5R':[5,'N–O'],'5L':[5,'P'],'6R':[6,'Q–S'],'6L':[6,'T–Z'],'7R':[7,'Nutrición enteral'],'7L':[7,'Extranjera · fuera de guía · contrastes'],'8R':[8,'Colirios · pomadas'],'8L':[8,'Alimentación infantil'],'9R':[9,'Sueros'],'9L':[9,'Nutrición parenteral']};
+const ZFACE={'N.E.':'7R','M.E.':'7L','A.F.':'7L','CON':'7L','COL':'8R','A.P.':'8R','A.U.':'8L','A.S.':'9R','NPT':'9L'};
+let UBIC={};fetch('ubic.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{UBIC=j}).catch(()=>{});
+function nrm(x){return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase()}
+const PSTOP=new Set(['ACIDO','AC','DE','DEL','LA','EL','CON','Y','EN','SAL']);const PSYN={SODICO:'SODIO',SODICA:'SODIO',POTASICO:'POTASIO',POTASICA:'POTASIO',CALCICO:'CALCIO',CALCICA:'CALCIO',MAGNESICO:'MAGNESIO',UROKINASA:'UROQUINASA',AMOX:'AMOXICILINA',AMOXI:'AMOXICILINA'};
+function ptoks(pa){return nrm(pa).split(/[^A-Z]+/).filter(t=>t.length>2&&!PSTOP.has(t)).map(t=>PSYN[t]||t).slice(0,3)}
+let PIDX=null;function pidx(){if(PIDX&&PIDX.length)return PIDX;PIDX=[];for(const m of MEDS){const u=UBIC[m.k];if(u&&u[1]&&/^[1-6][RL]$/.test(u[0]))PIDX.push({t:ptoks(m.pa),f:u[0],n:u[1]})}return PIDX}
+function pm(a,b){return a.length>=5&&b.length>=5&&(a.startsWith(b.slice(0,7))||b.startsWith(a.slice(0,7)))}
+function nearBox(m){const t=ptoks(m.pa);if(!t.length)return null;let best=null,bs=0;for(const x of pidx()){if(!x.t.some(y=>pm(y,t[0])))continue;const sc=t.filter(y=>x.t.some(z=>pm(z,y))).length+(pm(x.t[0],t[0])?1:0);if(sc>bs){bs=sc;best=x}}return best}
+function alphaFace(pa){let n=nrm(pa).replace(/^[^A-Z]+/,'');n=n.replace(/^(AC\.?|ACIDO)\s+/,'');const c=n[0]||'';if(n.startsWith('LL'))return'4L';if(c==='A')return'1R';if(c==='B')return'1L';if(c==='C')return n<'CLORH'?'2R':'2L';if(c==='D')return'2L';if('EF'.includes(c))return'3R';if('GHIJ'.includes(c))return'3L';if('KL'.includes(c))return'4R';if(c==='M')return'4L';if('NO'.includes(c))return'5R';if(c==='P')return'5L';if('QRS'.includes(c))return'6R';return c?'6L':''}
+const ZSEC={'A.F.':'Fuera de guía','M.E.':'Extranjera','CON':'Contrastes','COL':'Colirios','A.P.':'Pomadas'};
+function placeOf(m){if(!m||m.sub)return null;const u=UBIC[m.k];if(u)return{alt:u[4]||[],f:u[0],n:u[1],note:u[2],s:u[3]||(u[0]==='7L'||u[0]==='8R'?ZSEC[m.u]:''),exact:!!u[1]};const z=ZFACE[m.u];if(z)return{f:z,s:ZSEC[m.u]||'',exact:false,zone:true};if(m.u==='A.G.'){const nb=nearBox(m);if(nb)return{f:nb.f,near:nb.n,exact:false};const f=alphaFace(m.pa);if(f)return{f,exact:false}}return null}
+function mapSvg(f,alt=[]){const W=340;let g='';for(let k=1;k<=9;k++){const cx=300-(k-1)*32;g+=`<rect x="${cx-1.5}" y="14" width="3" height="92" fill="currentColor" opacity=".55"/>`;for(const sd of ['R','L']){const id=k+sd,on=id===f,al=!on&&alt.includes(id),x=sd==='R'?cx+3:cx-13;g+=`<rect x="${x}" y="18" width="10" height="84" rx="2" fill="${on||al?'var(--k)':'currentColor'}" opacity="${on?1:al?.45:.12}"/>`}g+=`<text x="${cx}" y="120" text-anchor="middle" font-size="11" fill="currentColor" opacity="${String(f).startsWith(k)?1:.55}" font-weight="${String(f).startsWith(k)?700:400}">${k}</text>`}
+return `<svg viewBox="0 0 ${W} 156" width="100%" role="img" aria-label="Mapa del almacén" style="display:block;color:#3D4F45"><rect x="16" y="8" width="314" height="122" rx="4" fill="none" stroke="currentColor" stroke-opacity=".45"/>${g}<rect x="150" y="130" width="44" height="20" rx="3" fill="none" stroke="currentColor" stroke-opacity=".45"/><text x="172" y="144" text-anchor="middle" font-size="11" fill="currentColor">Entrada</text></svg>`}
+function mapBox(m){const p=placeOf(m);if(!p)return '';if(!p.f)return p.note?`<div class="mbox"><b>Dónde:</b> ${esc(p.note)}</div>`:'';const F=FACES[p.f];if(!F)return '';
+const big=p.n?`${p.f==='9R'||p.f==='8L'?'estante':'nº'} <b>${esc(p.n)}</b>`:'';const lado=F[0]<=6?`lado <b>${esc(F[1])}</b>`:`<b>${esc(p.s||F[1])}</b>`;
+return `<div class="mbox"><div style="font-size:17px;line-height:1.35">Estantería <b>${F[0]}</b> · ${lado}${big?` · ${big}`:''}</div>${p.note?`<div class="mut" style="font-size:14px">${esc(p.note)}</div>`:''}${(p.alt||[]).map(x=>{const G=FACES[x[0]];return G?`<div style="font-size:15px;margin-top:4px">También en: Estantería <b>${G[0]}</b> · ${G[0]<=6?'lado ':''}<b>${esc(x[2]||G[1])}</b> · nº <b>${esc(x[1])}</b></div>`:''}).join('')}${!p.exact&&!p.zone?`<div class="mut" style="font-size:13px">${p.near?`Posición aproximada: junto a la caja nº <b>${esc(p.near)}</b> (mismo principio activo)`:'Posición aproximada por orden alfabético'}</div>`:''}${mapSvg(p.f,(p.alt||[]).map(x=>x[0]))}<button data-act="mapopen" data-k="${esc(m.k)}" style="display:block;width:100%;margin-top:8px">Ver en el mapa</button></div>`}
 function subBox(m){const n=m.sub&&BY[m.sub];if(!n)return '';const z=zone(n.u);return `<div style="background:#FFF4C2;border:2px solid #E0B300;border-radius:14px;padding:12px 14px;color:#3D2E00;font-size:16px"><b>Sustituido</b><br>Ahora se usa <b>${esc(n.den||n.pa)}</b>. Va a <b>${esc(n.u)}</b> · ${esc(z.name)}${n.u!==m.u?` <b>(no a ${esc(m.u)})</b>`:''}.<button data-act="show" data-k="${esc(n.k)}" style="display:block;margin-top:10px;width:100%">Ver el nuevo</button></div>`}
 function showRes(k,why,extra){
   const m=BY[k];if(!m)return;const g=zone(m.u).g;
@@ -382,6 +404,10 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act],[data-v]');if(!b)return;
   if(b.dataset.v){go(b.dataset.v);return}
   const a=b.dataset.act,k=b.dataset.k;
+  if(a==='agtab'){agTab(b.dataset.t);return}
+  if(a==='mapf'){selFace(b.dataset.f);return}
+  if(a==='mapk'){$('#mres').innerHTML='';$('#mq').value='';mapHits=new Set();selFace(b.dataset.f,k);return}
+  if(a==='mapopen'){openMapAt(k);return}
   if(a==='show'){locked=k;clearInterval(bcT);clearTimeout(loopT);state(pendingCN?`Consulta manual · CN ${pendingCN} pendiente de asignar`:'Consulta manual',false);$('#q').value='';$('#sres').innerHTML='';showRes(k,pendingCN?`Consulta manual · CN ${pendingCN} pendiente`:'Consulta manual')}
   else if(a==='pick'){lock(k,'Elegido')}
   else if(a==='assign'){const cn=pendingCN;link(cn,k);pendingCN='';showRes(k,`✓ ${keyLabel(cn).replace(/^./,x=>x.toUpperCase())} asignado`)}
@@ -487,8 +513,38 @@ function openGroup(g){curG=g;zsel='all';zopen=new Set();
   <button class="gcard" data-g="${g}" style="--k:${gcol(g)};cursor:default" tabindex="-1"><span class="gi">${svgI(g,30)}</span><span class="gn">${esc(GROUPS[g])}</span></button>
   <div class="searchbox" style="margin-top:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B5D3B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="zf" type="search" placeholder="Filtrar en ${esc(GROUPS[g])}" aria-label="Filtrar"></div>
   <div id="zlist" class="gk-${g}" style="--k:${gcol(g)}"></div>`;
-  $('#zf').addEventListener('input',drawGroup);drawGroup();scrollTo({top:0});
+  $('#zf').addEventListener('input',drawGroup);drawGroup();
+  if(g==='ag'){$('#zf').parentNode.insertAdjacentHTML('beforebegin',`<div class="seg" role="tablist"><button data-act="agtab" data-t="map" role="tab">Mapa</button><button data-act="agtab" data-t="zonas" role="tab">Zonas</button></div><div id="agmap"></div>`);agTab('map')}
+  scrollTo({top:0});
 }
+let mapF=null,mapK=null,mapHits=new Set();
+const FSHORT={'7R':'N.E.','7L':'M.E. · A.F. · CON','8R':'COL · POM','8L':'Leches','9R':'Sueros','9L':'NPT'};
+function agTab(t){document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));const z=$('#zf').parentNode;z.hidden=t==='map';$('#zlist').hidden=t==='map';$('#agmap').hidden=t!=='map';if(t==='map')drawMap()}
+function boxCmp(a,b){const ma=/^(\d+)(.*)$/.exec(a||'')||[0,1e9,a||''],mb=/^(\d+)(.*)$/.exec(b||'')||[0,1e9,b||''];return (+ma[1])-(+mb[1])||String(ma[2]).localeCompare(mb[2])}
+let FACEIDX=null;function faceIdx(){if(FACEIDX&&Object.keys(UBIC).length)return FACEIDX;const F={};for(const m of MEDS){if(m.sub)continue;const p=placeOf(m);if(!p||!p.f||!FACES[p.f])continue;(F[p.f]=F[p.f]||[]).push({m,n:p.exact?p.n:'',s:p.s||'',near:p.near||''});for(const x of (p.alt||[]))(F[x[0]]=F[x[0]]||[]).push({m,n:x[1],s:x[2]||'',near:''})}FACEIDX=F;return F}
+function bigMap(){let g='';for(let k=1;k<=9;k++){const cx=328-(k-1)*37;g+=`<rect x="${cx-1.5}" y="34" width="3" height="200" fill="currentColor" opacity=".5"/><text x="${cx}" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${k}</text>`;for(const sd of ['R','L']){const id=k+sd,F=FACES[id],on=id===mapF,hit=mapHits.has(id),x=sd==='R'?cx+3:cx-17,lab=FSHORT[id]||F[1];g+=`<g data-act="mapf" data-f="${id}" style="cursor:pointer"><rect x="${sd==='R'?cx+1.5:cx-19.5}" y="30" width="18" height="208" fill="transparent"/><rect x="${x}" y="38" width="14" height="192" rx="3" fill="${on||hit?'#F2C500':'currentColor'}" opacity="${on?1:hit?.55:.13}"/><text transform="translate(${x+10.5} 134) rotate(-90)" text-anchor="middle" font-size="9.5" font-weight="${on?800:600}" fill="currentColor" opacity="${on?1:.75}">${esc(lab)}</text></g>`}}
+return `<svg viewBox="0 0 360 290" width="100%" role="img" aria-label="Mapa del almacén general" style="display:block;color:#3D4F45;touch-action:manipulation"><rect x="6" y="6" width="348" height="244" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/>${g}<rect x="155" y="250" width="50" height="26" rx="4" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="180" y="267" text-anchor="middle" font-size="11" fill="currentColor">Entrada</text></svg>`}
+function faceTitle(f){const F=FACES[f];return `Estantería ${F[0]} · ${F[0]<=6?'lado '+F[1]:F[1]}`}
+function drawMap(){const el=$('#agmap');if(!el)return;const I=faceIdx();
+  el.innerHTML=`<div class="searchbox" style="margin-top:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B5D3B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="mq" type="search" placeholder="Buscar en el mapa: nombre, CN o SAP" autocomplete="off" aria-label="Buscar en el mapa"></div><div id="mres"></div>
+  <div class="mapwrap">${bigMap()}<p class="mut" style="font-size:13px;margin:6px 0 0">Toca una estantería para ver lo que hay en cada caja.</p></div>
+  
+  <div id="mface"></div>`;
+  $('#mq').addEventListener('input',mapSearch);if(mapF)drawFace()}
+function drawFace(){const el=$('#mface');if(!el||!mapF)return;const L=(faceIdx()[mapF]||[]).slice();
+  const secs=[...new Set(L.map(x=>x.s))];let h=`<h2 style="margin:18px 0 4px">${esc(faceTitle(mapF))}</h2><p class="mut" style="margin:0 0 6px">${L.length} medicamentos</p>`;
+  for(const sc of secs){const S=L.filter(x=>x.s===sc);if(sc)h+=`<h3 class="msec">${esc(sc)}</h3>`;
+    const boxed=S.filter(x=>x.n).sort((a,b)=>boxCmp(a.n,b.n)||a.m.pa.localeCompare(b.m.pa)),loose=S.filter(x=>!x.n).sort((a,b)=>a.m.pa.localeCompare(b.m.pa));
+    const nums=[...new Set(boxed.map(x=>x.n))];
+    for(const n of nums){const ms=boxed.filter(x=>x.n===n).map(x=>x.m);h+=`<div class="mbx${ms.some(m=>m.k===mapK)?' on':''}" id="bx-${esc(mapF+'-'+(sc||'')+'-'+n).replace(/[^A-Za-z0-9-]/g,'_')}"><div class="mbn">${mapF==='9R'||mapF==='8L'?'Estante':'Caja'} nº <b>${esc(n)}</b></div>${itemList(ms)}</div>`}
+    if(loose.length)h+=`<div class="mbx loose"><div class="mbn">Sin caja asignada${mapF>'6Z'?'':' · posición aproximada'}</div>${itemList(loose.map(x=>x.m))}</div>`}
+  el.innerHTML=h;if(mapK){const li=el.querySelector(`[data-k="${CSS.escape(mapK)}"]`);if(li){li.closest('.mbx').classList.add('on');li.scrollIntoView({block:'center',behavior:'smooth'})}}}
+function selFace(f,k){mapF=f;mapK=k||null;const sv=document.querySelector('.mapwrap');if(sv)sv.innerHTML=bigMap()+sv.innerHTML.slice(sv.innerHTML.indexOf('</svg>')+6);drawFace();}
+let mqT;function mapSearch(){clearTimeout(mqT);mqT=setTimeout(()=>{const q=($('#mq')||{}).value||'';const el=$('#mres');if(!q.trim()){el.innerHTML='';mapHits=new Set();selFace(mapF,mapK);return}
+  const r=search(q).filter(m=>!m.sub).map(m=>[m,placeOf(m)]).filter(x=>x[1]&&x[1].f&&FACES[x[1].f]).slice(0,25);mapHits=new Set(r.map(x=>x[1].f));
+  el.innerHTML=r.length?`<ul class="list">${r.map(([m,p])=>`<li><button class="item" data-act="mapk" data-k="${esc(m.k)}" data-f="${p.f}">${chip(m)}<span><span class="t">${esc(m.pa)}</span><span class="s">${esc(m.den||'')}</span><span class="s"><b>${esc(faceTitle(p.f))}${p.s&&FACES[p.f][0]>6?'':''}${p.exact&&p.n?' · nº '+esc(p.n):p.near?' · junto a nº '+esc(p.near):' · aprox.'}</b></span></span></button></li>`).join('')}</ul>`:'<div class="empty">No está en el almacén general.</div>';
+  const sv=document.querySelector('.mapwrap');if(sv)sv.innerHTML=bigMap()+sv.innerHTML.slice(sv.innerHTML.indexOf('</svg>')+6)},150)}
+function openMapAt(k){const m=BY[k];const p=placeOf(m);go('ubic');openGroup('ag');if(p&&p.f&&FACES[p.f])selFace(p.f,k)}
 function drawGroup(){
   const g=curG,codes=ZONES.filter(z=>z[3]===g).map(z=>z[0]);
   const qt=toks(($('#zf')||{}).value||''),filt=qt.length>0;
